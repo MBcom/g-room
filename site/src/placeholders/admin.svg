@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 860" font-family="Inter,system-ui,-apple-system,Segoe UI,sans-serif">
+<rect x="0" y="0" width="1360" height="860" rx="0" fill="#F4F5F8" />
+<rect x="0" y="0" width="1360" height="64" rx="0" fill="#FFF" />
+<rect x="0" y="63" width="1360" height="1" rx="0" fill="#E3E6EC" />
+<g transform="translate(28 18) scale(.875)" fill="none" stroke="#1D4ED8" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 9.5A5 5 0 0 0 21.5 5H10a5 5 0 0 0-5 5v12a5 5 0 0 0 5 5h12a5 5 0 0 0 5-5v-5.500h-8.500"/><circle cx="13" cy="16.500" r="2.100" fill="#1D4ED8" stroke="none"/></g>
+<text x="66" y="38" font-size="16" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">G-Room</text>
+<rect x="150" y="14" width="100" height="36" rx="8" fill="#EEF2FF" />
+<text x="200" y="37" font-size="14" fill="#1D4ED8" font-weight="600" text-anchor="middle" letter-spacing="0">Room setup</text>
+<text x="268" y="37" font-size="14" fill="#4A5468" font-weight="400" text-anchor="start" letter-spacing="0">Status &amp; logs</text>
+<rect x="1158" y="17" width="174" height="30" rx="15" fill="#ECFDF3" />
+<circle cx="1176" cy="32" r="4" fill="#12B76A"/>
+<text x="1188" y="37" font-size="13" fill="#067647" font-weight="600" text-anchor="start" letter-spacing="0">Room PC connected</text>
+<text x="28" y="108" font-size="13" fill="#5B6577" font-weight="600" text-anchor="start" letter-spacing="0">Room</text>
+<text x="28" y="136" font-size="22" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">New York</text>
+<text x="28" y="158" font-size="13" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">8 seats</text>
+<circle cx="53" cy="205" r="13" fill="#12B76A"/>
+<path d="M47 205l4 4 8-8" fill="none" stroke="#fff" stroke-width="2.2"/>
+<text x="78" y="201" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Room type</text>
+<text x="78" y="219" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">Medium room</text>
+<circle cx="53" cy="265" r="13" fill="#12B76A"/>
+<path d="M47 265l4 4 8-8" fill="none" stroke="#fff" stroke-width="2.2"/>
+<text x="78" y="261" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Screens</text>
+<text x="78" y="279" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">3 assigned</text>
+<circle cx="53" cy="325" r="13" fill="#12B76A"/>
+<path d="M47 325l4 4 8-8" fill="none" stroke="#fff" stroke-width="2.2"/>
+<text x="78" y="321" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Cameras</text>
+<text x="78" y="339" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">2 connected</text>
+<rect x="28" y="358" width="260" height="54" rx="10" fill="#EEF2FF" />
+<circle cx="53" cy="385" r="13" fill="#1D4ED8"/>
+<text x="53" y="389.5" font-size="12" fill="#FFF" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+<text x="78" y="381" font-size="14" fill="#141821" font-weight="600" text-anchor="start" letter-spacing="0">Audio</text>
+<text x="78" y="399" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">Ceiling microphone</text>
+<circle cx="53" cy="445" r="13" fill="#E3E6EC"/>
+<text x="53" y="449.5" font-size="12" fill="#4A5468" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+<text x="78" y="441" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Google accounts</text>
+<text x="78" y="459" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">Sign in</text>
+<circle cx="53" cy="505" r="13" fill="#E3E6EC"/>
+<text x="53" y="509.5" font-size="12" fill="#4A5468" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
+<text x="78" y="501" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Calendar</text>
+<text x="78" y="519" font-size="12" fill="#5B6577" font-weight="400" text-anchor="start" letter-spacing="0">Not connected</text>
+<circle cx="53" cy="565" r="13" fill="#E3E6EC"/>
+<text x="53" y="569.5" font-size="12" fill="#4A5468" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+<text x="78" y="570" font-size="14" fill="#141821" font-weight="500" text-anchor="start" letter-spacing="0">Test meeting</text>
+<text x="328" y="124" font-size="28" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">Microphones and speakers</text>
+<text x="328" y="152" font-size="15" fill="#4A5468" font-weight="400" text-anchor="start" letter-spacing="0">All inputs are mixed into one room microphone.</text>
+<rect x="328" y="178" width="1004" height="212" rx="14" fill="#FFF" stroke="#E3E6EC"/>
+<text x="352" y="214" font-size="16" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">Ceiling microphone</text>
+<rect x="1206" y="194" width="102" height="28" rx="14" fill="#ECFDF3" />
+<text x="1257" y="213" font-size="13" fill="#067647" font-weight="600" text-anchor="middle" letter-spacing="0">Signal OK</text>
+<text x="352" y="246" font-size="13" fill="#4A5468" font-weight="600" text-anchor="start" letter-spacing="0">Connection</text>
+<rect x="352" y="256" width="300" height="42" rx="8" fill="#FFF" stroke="#CBD1DC"/>
+<text x="366" y="282" font-size="14" fill="#141821" font-weight="400" text-anchor="start" letter-spacing="0">Local device (USB)</text>
+<text x="676" y="246" font-size="13" fill="#4A5468" font-weight="600" text-anchor="start" letter-spacing="0">Source</text>
+<rect x="676" y="256" width="300" height="42" rx="8" fill="#FFF" stroke="#CBD1DC"/>
+<text x="690" y="282" font-size="14" fill="#141821" font-weight="400" text-anchor="start" letter-spacing="0">Stem Hub</text>
+<text x="1000" y="246" font-size="13" fill="#4A5468" font-weight="600" text-anchor="start" letter-spacing="0">Level</text>
+<rect x="1000" y="256" width="308" height="42" rx="8" fill="#FFF" stroke="#CBD1DC"/>
+<text x="1014" y="282" font-size="14" fill="#141821" font-weight="400" text-anchor="start" letter-spacing="0">100 %</text>
+<text x="352" y="336" font-size="13" fill="#4A5468" font-weight="600" text-anchor="start" letter-spacing="0">Input level</text>
+<rect x="352" y="350" width="956" height="10" rx="5" fill="#E3E6EC" />
+<rect x="352" y="350" width="560" height="10" rx="5" fill="#12B76A" />
+<rect x="328" y="410" width="1004" height="136" rx="14" fill="#FFF" stroke="#E3E6EC"/>
+<text x="352" y="446" font-size="16" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">Speakers</text>
+<text x="352" y="474" font-size="13" fill="#4A5468" font-weight="600" text-anchor="start" letter-spacing="0">Output</text>
+<rect x="352" y="484" width="300" height="42" rx="8" fill="#FFF" stroke="#CBD1DC"/>
+<text x="366" y="510" font-size="14" fill="#141821" font-weight="400" text-anchor="start" letter-spacing="0">Stem Hub</text>
+<rect x="676" y="484" width="150" height="42" rx="8" fill="#FFF" stroke="#CBD1DC"/>
+<text x="751" y="510" font-size="14" fill="#141821" font-weight="600" text-anchor="middle" letter-spacing="0">Play test sound</text>
+<rect x="328" y="566" width="1004" height="96" rx="14" fill="#FFF" stroke="#E3E6EC"/>
+<text x="352" y="602" font-size="16" fill="#141821" font-weight="700" text-anchor="start" letter-spacing="0">Echo cancellation</text>
+<text x="352" y="630" font-size="14" fill="#4A5468" font-weight="400" text-anchor="start" letter-spacing="0">Off, because the Stem Hub already does it.</text>
+<rect x="1260" y="598" width="48" height="28" rx="14" fill="#CBD1DC" />
+<circle cx="1274" cy="612" r="10" fill="#fff"/>
+<rect x="328" y="790" width="92" height="44" rx="10" fill="#FFF" stroke="#CBD1DC"/>
+<text x="374" y="817" font-size="14" fill="#141821" font-weight="600" text-anchor="middle" letter-spacing="0">Back</text>
+<rect x="1196" y="790" width="136" height="44" rx="10" fill="#1D4ED8" />
+<text x="1264" y="817" font-size="14" fill="#FFF" font-weight="600" text-anchor="middle" letter-spacing="0">Save and next</text>
+</svg>

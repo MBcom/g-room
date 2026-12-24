@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="Inter,system-ui,-apple-system,Segoe UI,sans-serif">
+<defs><radialGradient id="g" cx=".85" cy="1.1" r=".75"><stop offset="0" stop-color="#18294A"/><stop offset="1" stop-color="#0F1420"/></radialGradient></defs>
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="url(#g)" />
+<text x="640" y="275" font-size="160" fill="#E9EDF5" font-weight="200" text-anchor="middle" letter-spacing="-6">10:12</text>
+<text x="640" y="328" font-size="26" fill="#A3AEC2" font-weight="400" text-anchor="middle" letter-spacing="0">Tuesday, 12 May</text>
+<text x="640" y="426" font-size="40" fill="#E9EDF5" font-weight="700" text-anchor="middle" letter-spacing="0">New York</text>
+<text x="640" y="466" font-size="20" fill="#A3AEC2" font-weight="400" text-anchor="middle" letter-spacing="0">Tap Start on the room tablet to join the meeting.</text>
+<rect x="330" y="506" width="620" height="66" rx="16" fill="#171E2D" />
+<text x="356" y="545" font-size="14" fill="#A3AEC2" font-weight="700" text-anchor="start" letter-spacing="1.5">NEXT</text>
+<text x="420" y="547" font-size="22" fill="#E9EDF5" font-weight="600" text-anchor="start" letter-spacing="0">10:30 · Sprint review</text>
+<text x="924" y="546" font-size="18" fill="#A3AEC2" font-weight="400" text-anchor="end" letter-spacing="0">Warehouse team</text>
+</svg>
