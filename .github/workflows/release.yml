@@ -1,0 +1,145 @@
+name: Package and release
+
+# Pushes to main and packaging changes in pull requests build and test the .deb packages.
+# A tag v1.2.3 (or v1.2.3-rc.1) additionally publishes them as a GitHub Release.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Run test projects
+        run: |
+          mapfile -t projects < <(git ls-files '*Tests.csproj' '*Test.csproj')
+          if [ "${#projects[@]}" -eq 0 ]; then
+            echo "::notice::No test projects found"
+          fi
+          for project in "${projects[@]}"; do
+            dotnet test "$project" -c Release
+          done
+
+  build:
+    name: Build .deb (${{ matrix.arch }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Select project and version
+        run: |
+          project=src/GRoom/GRoom.csproj
+          if [ ! -f "$project" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              echo "::error::$project is missing, refusing to release"
+              exit 1
+            fi
+            echo "::warning::$project is missing, packaging the prototype under sketch/"
+            project=sketch/MeetRoom.csproj
+          fi
+          echo "PROJECT=$project" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
+      - name: Build package
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: packaging/debian/build.sh
+      - name: Lintian
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends lintian
+          lintian --version
+          lintian --fail-on error --tag-display-limit 0 dist/*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: g-room-deb-${{ matrix.arch }}
+          path: dist/*.deb
+          if-no-files-found: error
+
+  install-test:
+    name: Install on ${{ matrix.image }} (${{ matrix.arch }})
+    needs: build
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:bookworm", "debian:trixie", "ubuntu:24.04"]
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: g-room-deb-${{ matrix.arch }}
+          path: dist
+      - name: Install, run, upgrade, remove and purge
+        run: |
+          docker run --rm -e CI=1 -v "$PWD:/src:ro" ${{ matrix.image }} \
+            bash -c '/src/packaging/debian/test/install-test.sh /src/dist/*.deb'
+
+  systemd-test:
+    name: Service on a booted system
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: g-room-deb-amd64
+          path: dist
+      - name: Install, run, upgrade, remove and purge
+        run: sudo CI=1 packaging/debian/test/install-test.sh dist/*.deb
+
+  release:
+    name: Publish GitHub Release
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: [test, build, install-test, systemd-test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: g-room-deb-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: |
+          # GitHub replaces "~" in asset names, so rename before hashing.
+          for f in *~*.deb; do
+            if [ -e "$f" ]; then mv "$f" "${f//\~/-}"; fi
+          done
+          sha256sum -- *.deb | tee SHA256SUMS
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=()
+          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/*.deb dist/SHA256SUMS \
+            --verify-tag --title "G-Room $GITHUB_REF_NAME" --generate-notes "${flags[@]}"
