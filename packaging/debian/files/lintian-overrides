@@ -1,0 +1,5 @@
+# Chrome reads managed policies only from /etc/opt/chrome, the path belongs to Google Chrome.
+g-room: dir-or-file-in-etc-opt
+# The controller is a systemd *user* service; deb-systemd-helper and
+# deb-systemd-invoke cannot manage it for a single user.
+g-room: maintainer-script-calls-systemctl

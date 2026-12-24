@@ -1,0 +1,18 @@
+#!/bin/sh
+# Starts the G-Room controller. Normally run by the systemd user unit g-room.service.
+set -e
+
+if [ -z "$GROOM_ADMIN_PASSWORD" ]; then
+    echo "g-room: GROOM_ADMIN_PASSWORD is not set; refusing to start with a default password." >&2
+    echo "g-room: the service reads it from /etc/g-room/g-room.env" >&2
+    exit 78
+fi
+
+export GROOM_DATA="${GROOM_DATA:-/var/lib/g-room}"
+# "Urls" in appsettings.json wins over ASPNETCORE_URLS, but not over plain URLS.
+export ASPNETCORE_URLS="${ASPNETCORE_URLS:-http://0.0.0.0:5080}"
+export URLS="$ASPNETCORE_URLS"
+
+# wwwroot and appsettings.json are looked up in the working directory.
+cd /usr/lib/g-room
+exec ./GRoom "$@"

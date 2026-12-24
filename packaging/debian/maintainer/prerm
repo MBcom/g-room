@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+KIOSK_USER=g-room
+
+case "$1" in
+    remove|deconfigure)
+        # Give tty1 back, otherwise it would log in to a kiosk that no longer exists.
+        if command -v g-room-setup-kiosk >/dev/null; then
+            g-room-setup-kiosk disable >/dev/null
+        fi
+        if uid=$(id -u "$KIOSK_USER" 2>/dev/null); then
+            rm -f "/var/lib/systemd/linger/$KIOSK_USER"
+            if [ -d /run/systemd/system ]; then
+                loginctl disable-linger "$KIOSK_USER" || true
+                loginctl terminate-user "$KIOSK_USER" 2>/dev/null || true
+                systemctl stop "user@$uid.service" || true
+            fi
+        fi
+        ;;
+    upgrade|failed-upgrade)
+        # postinst restarts the service with the new files.
+        ;;
+    *)
+        echo "prerm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0
