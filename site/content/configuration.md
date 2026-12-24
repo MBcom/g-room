@@ -9,7 +9,7 @@ Everything about the room is set in the admin portal at `http://<room-pc>:5080/a
 | Setting | Meaning |
 |---|---|
 | Room name | Shown on the displays, the panel and the door sign |
-| X display | The X server with the monitors, normally `:0` |
+| X display | The X server with the monitors, normally `:0`. If there is none, G-Room tries the `DISPLAY` of the kiosk session and otherwise waits |
 | Chrome path | For example `/usr/bin/google-chrome` or `/usr/bin/chromium` |
 | Meet language | Language Meet is loaded in, `de` or `en`. The [selectors](meet-selectors.md) must match it. |
 | Layouts | Meet layout for each display. Tiled for participants and Spotlight for the presentation are the defaults. |

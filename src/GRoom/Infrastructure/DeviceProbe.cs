@@ -8,8 +8,9 @@ public sealed record VideoDevice(string Device, string Name);
 /// <summary>Hardware discovery for the admin portal.</summary>
 public static partial class DeviceProbe
 {
-    public static async Task<List<MonitorInfo>> MonitorsAsync(string display)
+    public static async Task<List<MonitorInfo>> MonitorsAsync(XDisplay xDisplay, string configuredDisplay)
     {
+        if (await xDisplay.FindAsync(configuredDisplay) is not { } display) return new();
         var (code, output) = await ProcessRunner.ExecAsync("xrandr", new[] { "--listmonitors" }, env: new Dictionary<string, string> { ["DISPLAY"] = display });
         return code == 0 ? ParseMonitors(output) : new();
     }
