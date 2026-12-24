@@ -67,9 +67,8 @@ apt-get install -y -qq --no-install-recommends curl "$headers" >"$WORK/apt.log" 
   { tail -30 "$WORK/apt.log"; fail "prerequisites"; }
 
 if [[ $SYSTEMD ]]; then
-  # GitHub runners pin XDG_RUNTIME_DIR to their own user for everyone, which breaks PipeWire for others.
-  grep XDG_RUNTIME_DIR /etc/environment || true
-  sed -i '/^XDG_RUNTIME_DIR=/d' /etc/environment
+  # GitHub runners point the XDG directories of all users to their own, which breaks PipeWire for others.
+  sed -i '/^XDG_/d' /etc/environment
 fi
 if [[ $SYSTEMD && $headers == *-azure ]]; then
   # CI runners ship a reduced kernel without the video core module.
@@ -105,11 +104,6 @@ if missing="$(find /usr/lib/g-room -name '*.so' -exec ldd {} + | grep 'not found
 check "systemd unit is valid" env XDG_RUNTIME_DIR="$WORK" systemd-analyze --user verify /usr/lib/systemd/user/g-room.service
 
 step "Run"
-if [[ -f /usr/lib/g-room/MeetRoom.dll ]]; then
-  # The prototype under sketch/ still uses the old variable names.
-  printf 'MEETROOM_ADMIN_PASSWORD=%s\nMEETROOM_DATA=/var/lib/g-room\n' "$(password)" >>"$ENV_FILE"
-  [[ -z $SYSTEMD ]] || user_systemctl restart g-room.service
-fi
 if [[ $SYSTEMD ]]; then
   check "user service active" user_systemctl is-active g-room.service
   check "PipeWire answers for the kiosk user" runuser -u g-room -- \

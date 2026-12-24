@@ -56,12 +56,7 @@ dotnet publish "$PROJECT" -c Release -r "$RID" --self-contained true -o "$APP" \
   -p:Version="$SEMVER" -p:InvariantGlobalization=true -p:ContinuousIntegrationBuild=true \
   -p:DebugType=none -p:DebugSymbols=false -nologo
 
-# The assembly is GRoom; the pre-rename prototype is accepted for test builds.
-if [[ ! -f $APP/GRoom ]]; then
-  name="$(basename "$PROJECT" .csproj)"
-  [[ -f $APP/$name ]] || die "publish output contains no GRoom executable"
-  mv "$APP/$name" "$APP/GRoom"
-fi
+[[ -f $APP/GRoom ]] || die "publish output contains no GRoom executable"
 [[ -d $APP/wwwroot && -d $APP/Assets ]] || die "publish output lacks wwwroot or Assets"
 
 # Optional LTTng tracing provider: needs liblttng-ust, which we do not want to depend on.

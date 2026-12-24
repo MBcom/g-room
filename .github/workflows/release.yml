@@ -29,14 +29,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Run test projects
-        run: |
-          mapfile -t projects < <(git ls-files '*Tests.csproj' '*Test.csproj')
-          if [ "${#projects[@]}" -eq 0 ]; then
-            echo "::notice::No test projects found"
-          fi
-          for project in "${projects[@]}"; do
-            dotnet test "$project" -c Release
-          done
+        run: dotnet test tests/GRoom.Tests -c Release
 
   build:
     name: Build .deb (${{ matrix.arch }})
@@ -49,21 +42,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
-      - name: Select project and version
-        run: |
-          project=src/GRoom/GRoom.csproj
-          if [ ! -f "$project" ]; then
-            if [ "$GITHUB_REF_TYPE" = tag ]; then
-              echo "::error::$project is missing, refusing to release"
-              exit 1
-            fi
-            echo "::warning::$project is missing, packaging the prototype under sketch/"
-            project=sketch/MeetRoom.csproj
-          fi
-          echo "PROJECT=$project" >> "$GITHUB_ENV"
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
-          fi
+      - name: Take the version from the tag
+        if: github.ref_type == 'tag'
+        run: echo "VERSION=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
       - name: Build package
         env:
           ARCH: ${{ matrix.arch }}

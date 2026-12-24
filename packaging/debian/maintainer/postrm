@@ -10,7 +10,8 @@ case "$1" in
         rmdir --ignore-fail-on-non-empty /etc/g-room 2>/dev/null || true
         rm -rf /var/lib/g-room
         if getent passwd "$KIOSK_USER" >/dev/null && command -v userdel >/dev/null; then
-            userdel "$KIOSK_USER" || true
+            # -f: a crash handler may still run as this user (apport on Ubuntu).
+            userdel -f "$KIOSK_USER" >/dev/null 2>&1 || true
         fi
         ;;
     remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
