@@ -42,6 +42,17 @@ diagnose() {
 }
 trap diagnose EXIT
 
+# wait_status <description> <regex>: the state of the room, readable without login on the room PC itself
+wait_status() {
+  local body=
+  for _ in $(seq 60); do
+    body="$(curl -s --max-time 5 http://127.0.0.1:5080/api/status || true)"
+    if grep -qE "$2" <<<"$body"; then echo "ok: $1"; return; fi
+    sleep 0.5
+  done
+  fail "$1: $body"
+}
+
 check_portal() {
   local code=
   for _ in $(seq 60); do
@@ -119,6 +130,15 @@ else
   app=$!
 fi
 check_portal
+# There is no X server yet, so no browser may be started (each start would be a crash).
+wait_status "browsers wait for the X display" '"state":"waiting-for-display","pid":null,"restarts":0'
+if [[ $SYSTEMD ]]; then
+  wait_status "audio chain is up" '"audio":"(ok|warning) \([^"]*echo cancellation (on|off)[^"]*"'
+  is "virtual microphone is the default" "$(runuser -u g-room -- \
+    env XDG_RUNTIME_DIR="/run/user/$(id -u g-room)" pactl get-default-source)" groom_mic
+else
+  wait_status "audio waits for PipeWire" '"audio":"waiting for the sound server'
+fi
 [[ $SYSTEMD ]] || { kill -- "-$app" 2>/dev/null || pkill -u g-room; wait "$app" || true; }
 
 step "Kiosk login"

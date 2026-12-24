@@ -141,12 +141,21 @@ sudo journalctl _SYSTEMD_USER_UNIT=g-room.service -f
   turn Secure Boot off.
 - *Devices have other numbers or names:* the module was loaded with other options. Reboot.
 
+**The portal shows "Waiting for X display".** There is no X server yet, so no browser is started. Turn on the kiosk
+screens (step 4) and reboot. The browsers start as soon as the display is there. If the kiosk session is running,
+compare the X display in the portal with the one in use.
+
 **The screens stay black or show a login prompt.** Check `g-room-setup-kiosk status`. The X server log is
 `/var/lib/g-room/.local/share/xorg/Xorg.0.log` or `/var/log/Xorg.0.log`.
 
 **Windows open on the wrong monitor.** Uncomment and adapt the `xrandr` line in `/etc/g-room/xinitrc`, then reboot.
 
 **No browser window opens.** Check that `google-chrome` or `chromium` is installed and look for errors in the log.
+After repeated crashes the pause before the next start grows up to five minutes. The portal shows the exit code and the
+pause under *Status & logs*; the "Screens" button there restarts the browsers at once.
+
+**Audio shows "waiting" or "warning".** The text says what is missing. While PipeWire is still starting, G-Room keeps
+trying by itself. After connecting a microphone or speakers, use the "Audio" button under *Status & logs*.
 
 **The admin password is lost.** Set a new one in `/etc/g-room/g-room.env` and restart the controller.
 
