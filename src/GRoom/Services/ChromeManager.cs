@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using GRoom.Config;
 using GRoom.Infrastructure;
 
@@ -9,10 +8,10 @@ namespace GRoom.Services;
 public sealed record BrowserStatus(ScreenRole Role, string State, int? Pid, int Restarts, bool LoginMode);
 
 /// <summary>
-/// Startet je Bildschirm eine eigene Chrome-Instanz (eigenes Profil, eigener Debug-Port, Kiosk auf Monitor-Position)
-/// und hält sie am Leben. Steuerung läuft danach über CDP.
+/// Runs one Chrome instance per screen (own profile, own debug port, kiosk window on that monitor)
+/// and keeps it alive. Everything else happens through CDP.
 /// </summary>
-public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log, IConfiguration conf) : BackgroundService
+public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log, AppEnvironment environment) : BackgroundService
 {
     private sealed class Slot
     {
@@ -30,7 +29,18 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
     private readonly ConcurrentDictionary<ScreenRole, Slot> _slots = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationToken _stopping;
-    private int LocalPort => int.TryParse(Regex.Match(conf["Urls"] ?? "", @":(\d+)").Groups[1].Value, out var p) ? p : 5080;
+    private int LocalPort => environment.LocalPort;
+
+    private static readonly string[] ChromeCandidates = { "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser" };
+
+    /// <summary>The configured path if it exists, otherwise the first installed browser.</summary>
+    public static string ResolveChromePath(string? configured, Func<string, bool>? exists = null)
+    {
+        exists ??= File.Exists;
+        var wanted = string.IsNullOrWhiteSpace(configured) ? null : configured.Trim();
+        if (wanted != null && exists(wanted)) return wanted;
+        return ChromeCandidates.FirstOrDefault(exists) ?? wanted ?? ChromeCandidates[0];
+    }
 
     public string ProfileRoot => Path.Combine(store.DataDir, "profiles");
     public string IdleUrl(ScreenRole r) => r switch
@@ -46,7 +56,7 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stopping = stoppingToken;
-        await Task.Delay(2500, stoppingToken); // Audio + Video zuerst hochfahren lassen
+        await Task.Delay(2500, stoppingToken); // let audio and video come up first
         await RestartAllAsync();
         try { await Task.Delay(Timeout.Infinite, stoppingToken); } catch (OperationCanceledException) { }
         foreach (var s in _slots.Values) await StopSlotAsync(s);
@@ -65,16 +75,17 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         finally { _gate.Release(); }
     }
 
-    /// <summary>Startet die Instanz ohne Kiosk auf accounts.google.com, damit das Raumkonto einmalig angemeldet werden kann.</summary>
+    /// <summary>Restarts the instance without kiosk on accounts.google.com so the room account can be signed in once.</summary>
     public Task SetLoginModeAsync(ScreenRole role, bool login) => RestartSlotAsync(role, login);
 
     private async Task RestartSlotAsync(ScreenRole role, bool login)
     {
+        var screen = store.Current.Screens.FirstOrDefault(s => s.Role == role)
+                     ?? throw new ArgumentException($"No screen is assigned to {role}");
         await _gate.WaitAsync();
         try
         {
             if (_slots.TryRemove(role, out var old)) await StopSlotAsync(old);
-            var screen = store.Current.Screens.First(s => s.Role == role);
             StartSlot(new Slot { Screen = screen, LoginMode = login });
         }
         finally { _gate.Release(); }
@@ -103,22 +114,22 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         while (!ct.IsCancellationRequested)
         {
             SanitizeProfile(profile);
-            var psi = new ProcessStartInfo(cfg.ChromePath);
+            var psi = new ProcessStartInfo(ResolveChromePath(cfg.ChromePath));
             psi.Environment["DISPLAY"] = cfg.XDisplay;
             foreach (var a in BuildArgs(s, cfg, profile)) psi.ArgumentList.Add(a);
 
             var started = DateTime.UtcNow;
             s.State = "running";
-            log.LogInformation("Starte Chrome für {Role} (Port {Port}{Login})", s.Screen.Role, s.Screen.DebugPort, s.LoginMode ? ", Login-Modus" : "");
+            log.LogInformation("Starting Chrome for {Role} (port {Port}{Login})", s.Screen.Role, s.Screen.DebugPort, s.LoginMode ? ", sign-in mode" : "");
             try
             {
                 var code = await ProcessRunner.RunAsync(psi, l => { if (l.Contains("ERROR")) log.LogDebug("[chrome {R}] {L}", s.Screen.Role, l); }, ct, p => s.Proc = p);
                 if (ct.IsCancellationRequested) break;
-                log.LogWarning("Chrome {Role} beendet (Exit {Code}) – Neustart", s.Screen.Role, code);
+                log.LogWarning("Chrome {Role} exited (code {Code}), restarting", s.Screen.Role, code);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                log.LogError(ex, "Chrome {Role} konnte nicht gestartet werden", s.Screen.Role);
+                log.LogError(ex, "Chrome {Role} could not be started", s.Screen.Role);
             }
 
             s.State = "restarting";
@@ -146,13 +157,13 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
             "--disable-session-crashed-bubble", "--hide-crash-restore-bubble",
             "--disable-features=Translate,MediaRouter,GlobalMediaControls",
             "--autoplay-policy=no-user-gesture-required",
-            "--use-fake-ui-for-media-stream",     // Kamera-/Mikrofon-Freigabe ohne Dialog
+            "--use-fake-ui-for-media-stream",     // grant camera/microphone without a prompt
             "--check-for-update-interval=31536000",
             "--password-store=basic",
             "--overscroll-history-navigation=0",
             "--disable-pinch",
         };
-        if (!sc.AudioOutput) args.Add("--mute-audio");   // zweite Meet-Instanz darf keinen Ton ausgeben (Echo/Doppelton)
+        if (!sc.AudioOutput) args.Add("--mute-audio");   // a second audible Meet instance would cause echo
         if (s.LoginMode)
         {
             args.Add("--start-maximized");
@@ -166,20 +177,19 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         return args;
     }
 
-    /// <summary>Verhindert "Chrome wurde nicht korrekt beendet"-Leisten nach Stromausfall/Kill.</summary>
+    /// <summary>Avoids "Chrome did not shut down correctly" bars after a power cut or kill.</summary>
     private static void SanitizeProfile(string profile)
     {
         try
         {
             foreach (var lockName in new[] { "SingletonLock", "SingletonSocket", "SingletonCookie" })
             {
-                var p = Path.Combine(profile, lockName);
-                if (File.Exists(p) || Directory.Exists(p)) File.Delete(p);
+                File.Delete(Path.Combine(profile, lockName)); // dangling symlinks; no-op if missing
             }
             var prefs = Path.Combine(profile, "Default", "Preferences");
             if (!File.Exists(prefs))
             {
-                // Erststart: Übersetzen, Passwort-Manager und Benachrichtigungs-Prompts aus
+                // First start: turn off translate, password manager and notification prompts
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs)!);
                 File.WriteAllText(prefs, "{\"translate\":{\"enabled\":false},\"credentials_enable_service\":false," +
                     "\"profile\":{\"password_manager_enabled\":false,\"default_content_setting_values\":{\"notifications\":2}}}");
@@ -194,10 +204,10 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         catch { }
     }
 
-    /// <summary>Liefert eine (wiederverwendete) CDP-Verbindung zur Seite der jeweiligen Instanz.</summary>
+    /// <summary>Returns a (reused) CDP connection to the page of that instance.</summary>
     public async Task<CdpClient> GetCdpAsync(ScreenRole role, CancellationToken ct)
     {
-        if (!_slots.TryGetValue(role, out var s)) throw new InvalidOperationException($"Kein Browser für {role}");
+        if (!_slots.TryGetValue(role, out var s)) throw new InvalidOperationException($"No browser for {role}");
         await s.CdpLock.WaitAsync(ct);
         try
         {
@@ -218,7 +228,7 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         finally { s.CdpLock.Release(); }
     }
 
-    /// <summary>Verwirft die CDP-Session (entfernt dabei auch per Session injizierte Init-Skripte).</summary>
+    /// <summary>Drops the CDP session, and with it the init scripts injected through it.</summary>
     public async Task ResetCdpAsync(ScreenRole role)
     {
         if (_slots.TryGetValue(role, out var s) && s.Cdp != null)
@@ -226,5 +236,29 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
             await s.Cdp.DisposeAsync();
             s.Cdp = null;
         }
+    }
+
+    /// <summary>Shows each screen's number for a few seconds (numbers = order in the configuration).</summary>
+    public async Task IdentifyAsync()
+    {
+        var screens = store.Current.Screens;
+        await Task.WhenAll(screens.Select(async (sc, i) =>
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
+            try
+            {
+                var cdp = await GetCdpAsync(sc.Role, cts.Token);
+                await cdp.EvaluateAsync($$"""
+                    (() => {
+                      const d = document.createElement('div');
+                      d.textContent = '{{i + 1}}';
+                      d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0F1420;color:#E9EDF5;font:700 60vh system-ui,sans-serif';
+                      document.documentElement.appendChild(d);
+                      setTimeout(() => d.remove(), 5000);
+                    })()
+                    """, cts.Token);
+            }
+            catch (Exception ex) { log.LogWarning("Could not identify screen {No} ({Role}): {Msg}", i + 1, sc.Role, ex.Message); }
+        }));
     }
 }

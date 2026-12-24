@@ -4,7 +4,7 @@ namespace GRoom.Infrastructure;
 
 public sealed record LogEntry(DateTimeOffset Time, string Level, string Category, string Message);
 
-/// <summary>Ringpuffer der letzten Logzeilen – im Admin-Portal sichtbar, ohne SSH auf die Raum-Box.</summary>
+/// <summary>Ring buffer of recent log lines, readable in the admin portal without SSH access to the room PC.</summary>
 public sealed class LogBuffer
 {
     private readonly ConcurrentQueue<LogEntry> _q = new();

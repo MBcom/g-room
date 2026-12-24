@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using GRoom.Config;
 using GRoom.Infrastructure;
 
@@ -9,28 +10,30 @@ namespace GRoom.Services;
 public sealed record AudioDevice(string Name, string Description);
 
 /// <summary>
-/// Baut die Audio-Kette über PipeWire (pipewire-pulse / pactl):
-///   USB-Sprechermikro ─┐
-///   Stem Hub (USB/Dante-AVIO oder AES67-RTP) ─┼─► meetroom_mix (null-sink) ─► [WebRTC-AEC] ─► "MeetRoom-Mic" (Default-Quelle)
-///                                              Raumlautsprecher ◄─ "MeetRoom-Speaker" (Default-Senke) ◄─ Chrome
+/// Builds the audio chain on PipeWire (pipewire-pulse / pactl):
+///   USB microphone ─┐
+///   Stem Hub (USB/Dante AVIO or AES67 RTP) ─┴─► groom_mix (null sink) ─► [WebRTC AEC] ─► "G-Room-Mic" (default source)
+///                                              room speakers ◄─ "G-Room-Speaker" (default sink) ◄─ Chrome
 /// </summary>
 public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) : BackgroundService
 {
-    public const string MixSink = "meetroom_mix";
-    public const string MicSource = "meetroom_mic";
-    public const string SpeakerSink = "meetroom_speaker";
-    public const string MicLabel = "MeetRoom-Mic";
+    public const string MixSink = "groom_mix";
+    public const string MicSource = "groom_mic";
+    public const string SpeakerSink = "groom_speaker";
+    public const string MicLabel = "G-Room-Mic";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _rtpCts;
     private readonly List<Task> _rtpTasks = new();
     private CancellationToken _stopping;
     public string State { get; private set; } = "init";
+    /// <summary>Speaker volume (0-100), null while unknown.</summary>
+    public int? VolumePercent { get; private set; }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _stopping = stoppingToken;
-        await Task.Delay(1500, stoppingToken); // PipeWire nach Login etwas Zeit geben
+        await Task.Delay(1500, stoppingToken); // give PipeWire some time after login
         await ApplyAsync();
         try { await Task.Delay(Timeout.Infinite, stoppingToken); } catch (OperationCanceledException) { }
         _rtpCts?.Cancel();
@@ -49,25 +52,33 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
             await UnloadOwnModulesAsync();
 
             await Pactl("load-module", "module-null-sink", $"sink_name={MixSink}", "rate=48000", "channels=1",
-                "sink_properties=device.description=MeetRoom-Mix");
+                "sink_properties=device.description=G-Room-Mix");
 
             _rtpCts = CancellationTokenSource.CreateLinkedTokenSource(_stopping);
+            int active = 0;
             foreach (var input in cfg.Inputs.Where(i => i.Enabled))
             {
                 switch (input.Kind)
                 {
                     case AudioInputKind.PulseSource when !string.IsNullOrWhiteSpace(input.PulseSource):
-                        await Pactl("load-module", "module-loopback", $"source={input.PulseSource}", $"sink={MixSink}",
-                            "latency_msec=30", "source_dont_move=true", "sink_dont_move=true");
-                        await Pactl("set-source-volume", input.PulseSource, $"{input.VolumePercent}%");
-                        log.LogInformation("Audio-Eingang {Name}: {Src}", input.Name, input.PulseSource);
+                        // One unplugged microphone must not take down the whole chain
+                        try
+                        {
+                            await Pactl("load-module", "module-loopback", $"source={input.PulseSource}", $"sink={MixSink}",
+                                "latency_msec=30", "source_dont_move=true", "sink_dont_move=true");
+                            await Pactl("set-source-volume", input.PulseSource, $"{input.VolumePercent}%");
+                            active++;
+                            log.LogInformation("Audio input {Name}: {Src}", input.Name, input.PulseSource);
+                        }
+                        catch (InvalidOperationException ex) { log.LogWarning("Audio input {Name} is not available: {Msg}", input.Name, ex.Message); }
                         break;
                     case AudioInputKind.Aes67Rtp:
                         var inp = input;
+                        active++;
                         _rtpTasks.Add(Task.Run(() => RunRtpReceiverAsync(inp, _rtpCts.Token)));
                         break;
                     default:
-                        log.LogWarning("Audio-Eingang {Name} hat keine Quelle konfiguriert", input.Name);
+                        log.LogWarning("Audio input {Name} has no source configured", input.Name);
                         break;
                 }
             }
@@ -75,11 +86,11 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
             var outSink = string.IsNullOrWhiteSpace(cfg.OutputSink) ? await DefaultSinkAsync() : cfg.OutputSink;
             if (cfg.EchoCancel)
             {
-                await Pactl("load-module", "module-echo-cancel", "aec_method=webrtc",
-                    $"source_master={MixSink}.monitor", $"sink_master={outSink}",
-                    $"source_name={MicSource}", $"sink_name={SpeakerSink}",
-                    $"source_properties=device.description={MicLabel}",
-                    "sink_properties=device.description=MeetRoom-Speaker");
+                var aec = new List<string> { "load-module", "module-echo-cancel", "aec_method=webrtc", $"source_master={MixSink}.monitor" };
+                if (outSink != "") aec.Add($"sink_master={outSink}");
+                aec.AddRange(new[] { $"source_name={MicSource}", $"sink_name={SpeakerSink}",
+                    $"source_properties=device.description={MicLabel}", "sink_properties=device.description=G-Room-Speaker" });
+                await Pactl(aec.ToArray());
                 await Pactl("set-default-sink", SpeakerSink);
             }
             else
@@ -89,18 +100,20 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
                 if (!string.IsNullOrWhiteSpace(outSink)) await Pactl("set-default-sink", outSink);
             }
             await Pactl("set-default-source", MicSource);
-            State = $"ok ({cfg.Inputs.Count(i => i.Enabled)} Eingänge, AEC {(cfg.EchoCancel ? "an" : "aus")})";
+            VolumePercent = await ReadVolumeAsync();
+            var wanted = cfg.Inputs.Count(i => i.Enabled);
+            State = $"{(active == wanted && active > 0 ? "ok" : "warning")} ({active} of {wanted} inputs, echo cancellation {(cfg.EchoCancel ? "on" : "off")})";
         }
         catch (Exception ex)
         {
-            State = "Fehler: " + ex.Message;
-            log.LogError(ex, "Audio-Setup fehlgeschlagen");
+            State = "error: " + ex.Message;
+            log.LogError(ex, "Audio setup failed");
         }
         finally { _gate.Release(); }
     }
 
     /// <summary>
-    /// AES67/RTP-Empfang (z. B. Stem Hub Dante-Kanal im AES67-Modus, oder eine Inferno-/Dante-Bridge) via ffmpeg → Pulse-Senke.
+    /// Receives AES67/RTP (e.g. a Stem Hub Dante channel in AES67 mode) with ffmpeg and plays it into the mix.
     /// </summary>
     private async Task RunRtpReceiverAsync(AudioInputConfig input, CancellationToken ct)
     {
@@ -109,7 +122,7 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
         var sdp = new StringBuilder()
             .AppendLine("v=0")
             .AppendLine($"o=- 1 1 IN IP4 {origin}")
-            .AppendLine($"s=MeetRoom {input.Name}")
+            .AppendLine($"s=G-Room {input.Name}")
             .AppendLine($"c=IN IP4 {input.MulticastGroup}/32")
             .AppendLine("t=0 0")
             .AppendLine($"m=audio {input.Port} RTP/AVP {input.PayloadType}")
@@ -128,16 +141,16 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
                 "-i", sdpPath,
                 "-af", $"volume={input.VolumePercent / 100.0:0.00}",
                 "-ac", "1", "-ar", "48000",
-                "-f", "pulse", "-device", MixSink, $"meetroom-rtp-{input.Id}"
+                "-f", "pulse", "-device", MixSink, $"groom-rtp-{input.Id}"
             }) psi.ArgumentList.Add(a);
 
-            log.LogInformation("RTP-Empfang {Name} auf {Group}:{Port}", input.Name, input.MulticastGroup, input.Port);
+            log.LogInformation("RTP receiver {Name} on {Group}:{Port}", input.Name, input.MulticastGroup, input.Port);
             try
             {
                 var code = await ProcessRunner.RunAsync(psi, l => log.LogDebug("[rtp {Id}] {L}", input.Id, l), ct);
-                if (!ct.IsCancellationRequested) log.LogWarning("RTP-Empfänger {Name} beendet (Exit {Code})", input.Name, code);
+                if (!ct.IsCancellationRequested) log.LogWarning("RTP receiver {Name} stopped (exit {Code})", input.Name, code);
             }
-            catch (Exception ex) { log.LogError(ex, "ffmpeg (RTP) Fehler"); }
+            catch (Exception ex) { log.LogError(ex, "ffmpeg (RTP) failed"); }
             try { await Task.Delay(3000, ct); } catch (OperationCanceledException) { }
         }
     }
@@ -147,7 +160,7 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
         var (_, outp) = await ProcessRunner.ExecAsync("pactl", new[] { "list", "modules", "short" });
         foreach (var line in outp.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (!line.Contains("meetroom", StringComparison.OrdinalIgnoreCase)) continue;
+            if (!OwnModule(line)) continue;
             var id = line.Split('\t')[0].Trim();
             if (int.TryParse(id, out _)) await ProcessRunner.ExecAsync("pactl", new[] { "unload-module", id });
         }
@@ -155,9 +168,53 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
 
     private async Task<string> DefaultSinkAsync()
     {
-        var (_, o) = await ProcessRunner.ExecAsync("pactl", new[] { "get-default-sink" });
+        var (code, o) = await ProcessRunner.ExecAsync("pactl", new[] { "get-default-sink" });
         var s = o.Trim();
-        return s.StartsWith("meetroom") ? "" : s;
+        return code != 0 || OwnName(s) || s.StartsWith('@') ? "" : s;
+    }
+
+    private static bool OwnName(string name) => name.StartsWith("groom_") || name.StartsWith("meetroom_");
+    /// <summary>"meetroom_" cleans up after the pre-release name.</summary>
+    internal static bool OwnModule(string line) => line.Contains("=groom_") || line.Contains("=meetroom_");
+
+    public async Task<int?> SetVolumeAsync(int percent)
+    {
+        await Pactl("set-sink-volume", "@DEFAULT_SINK@", $"{Math.Clamp(percent, 0, 100)}%");
+        return VolumePercent = await ReadVolumeAsync();
+    }
+
+    private static async Task<int?> ReadVolumeAsync()
+    {
+        var (code, o) = await ProcessRunner.ExecAsync("pactl", new[] { "get-sink-volume", "@DEFAULT_SINK@" });
+        return code == 0 ? ParseVolume(o) : null;
+    }
+
+    /// <summary>"Volume: front-left: 39322 /  60% / -13.31 dB, ..."</summary>
+    internal static int? ParseVolume(string o) =>
+        Regex.Match(o, @"/\s*(\d+)%") is { Success: true } m ? Math.Min(100, int.Parse(m.Groups[1].Value)) : null;
+
+    /// <summary>Records the room microphone briefly and returns its peak in dBFS, or null if nothing could be recorded.</summary>
+    public static async Task<double?> MeasurePeakAsync()
+    {
+        var (_, o) = await ProcessRunner.ExecAsync("ffmpeg", new[]
+        {
+            "-hide_banner", "-nostdin", "-f", "pulse", "-i", MicSource, "-t", "1", "-af", "volumedetect", "-f", "null", "-"
+        }, TimeSpan.FromSeconds(6));
+        return ParsePeak(o);
+    }
+
+    internal static double? ParsePeak(string ffmpegOutput) =>
+        Regex.Match(ffmpegOutput, @"max_volume:\s*(-?[\d.]+) dB") is { Success: true } m
+            ? double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) : null;
+
+    public static async Task<bool> PlayTestToneAsync()
+    {
+        var (code, _) = await ProcessRunner.ExecAsync("ffmpeg", new[]
+        {
+            "-hide_banner", "-loglevel", "error", "-nostdin", "-re", "-f", "lavfi", "-i", "sine=frequency=440:duration=1.5",
+            "-af", "volume=0.5", "-f", "pulse", "groom-test-tone"
+        }, TimeSpan.FromSeconds(6));
+        return code == 0;
     }
 
     private async Task Pactl(params string[] args)
@@ -179,7 +236,7 @@ public sealed class AudioService(ConfigStore store, ILogger<AudioService> log) :
             foreach (var n in JsonNode.Parse(json)!.AsArray())
             {
                 var name = (string?)n!["name"] ?? "";
-                if (name.StartsWith("meetroom") || name.EndsWith(".monitor")) continue;
+                if (OwnName(name) || name.EndsWith(".monitor")) continue;
                 result.Add(new AudioDevice(name, (string?)n["description"] ?? name));
             }
         }

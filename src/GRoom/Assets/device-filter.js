@@ -1,18 +1,18 @@
-// Wird per CDP vor jedem Seitenaufbau injiziert (Page.addScriptToEvaluateOnNewDocument).
-// Jede Chrome-Instanz sieht dadurch nur "ihre" Kamera (v4l2loopback card_label) und das Raummikrofon.
-// __CAM__ / __MIC__ werden serverseitig ersetzt.
+// Injected through CDP before every page load (Page.addScriptToEvaluateOnNewDocument).
+// Each Chrome instance only sees "its" camera (v4l2loopback card_label) and the room microphone.
+// __CAM__ / __MIC__ are replaced on the server.
 (() => {
   const CAM = __CAM__;
   const MIC = __MIC__;
   const md = navigator.mediaDevices;
-  if (!md || md.__meetroom) return;
-  Object.defineProperty(md, '__meetroom', { value: true });
+  if (!md || md.__groom) return;
+  Object.defineProperty(md, '__groom', { value: true });
 
   const origEnum = md.enumerateDevices.bind(md);
   const origGum = md.getUserMedia.bind(md);
 
   const allowed = (d) => {
-    if (!d.label) return true; // vor Freigabe: Labels leer
+    if (!d.label) return true; // labels are empty before permission is granted
     if (d.kind === 'videoinput') return !CAM || d.label.includes(CAM);
     if (d.kind === 'audioinput') return !MIC || d.label.includes(MIC) || d.deviceId === 'default';
     return true;

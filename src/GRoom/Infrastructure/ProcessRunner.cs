@@ -1,11 +1,19 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace GRoom.Infrastructure;
 
-public static class ProcessRunner
+public static partial class ProcessRunner
 {
-    /// <summary>Startet einen Prozess, leitet stdout/stderr zeilenweise weiter und beendet ihn bei Cancel (SIGTERM-artig via Kill(tree)).</summary>
+    /// <summary>ffmpeg prints full RTSP URLs in its errors; credentials must not end up in logs or the status API.</summary>
+    public static string Redact(string line) => UrlCredentials().Replace(line, "://***@");
+
+    // Greedy up to the last @ before whitespace or a quote, because a hand-written password may contain "/" or "@"
+    [GeneratedRegex(@"://[^\s'""]*@")]
+    private static partial Regex UrlCredentials();
+
+    /// <summary>Runs a process, forwards stdout/stderr line by line and kills the process tree on cancellation.</summary>
     public static async Task<int> RunAsync(ProcessStartInfo psi, Action<string>? onLine, CancellationToken ct, Action<Process>? onStarted = null)
     {
         psi.RedirectStandardError = true;
@@ -23,7 +31,7 @@ public static class ProcessRunner
         return p.ExitCode;
     }
 
-    /// <summary>Kurzer Befehl mit Ergebnis (pactl, xrandr, ...).</summary>
+    /// <summary>Short command with captured output (pactl, xrandr, ...).</summary>
     public static async Task<(int Exit, string Out)> ExecAsync(string file, IEnumerable<string> args, TimeSpan? timeout = null, IDictionary<string, string>? env = null)
     {
         var psi = new ProcessStartInfo(file);
@@ -46,7 +54,10 @@ public static class ProcessRunner
     {
         var psi = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi)!;
+        Process p;
+        try { p = Process.Start(psi)!; }
+        catch (System.ComponentModel.Win32Exception) { return null; }
+        using var _ = p;
         using var ms = new MemoryStream();
         using var cts = new CancellationTokenSource(timeout);
         try

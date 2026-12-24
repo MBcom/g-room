@@ -1,5 +1,5 @@
 {
-  "_info": "Regex-Listen (case-insensitive) gegen aria-label / data-tooltip / Text. Meet wird mit ?hl=<MeetLanguage> geladen, dadurch sind die Texte stabil. Nach Google-UI-Änderungen hier anpassen (Admin-Portal > Selektoren), kein Rebuild nötig. Reihenfolge = Priorität.",
+  "_info": "Regex lists (case-insensitive) matched against aria-label / data-tooltip / text. Meet is loaded with ?hl=<MeetLanguage>, so the labels are stable. Adjust here after Google UI changes (admin portal > Meet selectors), no rebuild needed. Order = priority.",
   "join": [
     "^(Jetzt teilnehmen|Join now)$",
     "^(Teilnahme anfragen|Beitritt anfragen|Ask to join)$",

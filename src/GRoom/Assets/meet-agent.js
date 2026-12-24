@@ -1,6 +1,6 @@
-// DOM-Automation für Google Meet. Wird bei jedem Poll per Runtime.evaluate (neu) definiert.
-// Alle Selektoren kommen als Regex-Listen aus meet-selectors.json, damit UI-Änderungen von Google
-// ohne Rebuild angepasst werden können. Gematcht wird auf aria-label, data-tooltip und sichtbaren Text.
+// DOM automation for Google Meet. (Re)defined through Runtime.evaluate on every poll.
+// All selectors are regex lists from meet-selectors.json, so changes to Google's UI can be handled
+// without a rebuild. They are matched against aria-label, data-tooltip and visible text.
 window.__mr = (() => {
   const CANDIDATES = 'button,[role="button"],[role="menuitem"],[role="menuitemradio"],[role="radio"],[role="option"],label,a';
   const visible = (e) => {
@@ -35,7 +35,7 @@ window.__mr = (() => {
   }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-  // Ein Schritt der Join-State-Machine. want = { mic: bool, cam: bool }
+  // One step of the join state machine. want = { mic: bool, cam: bool }
   function step(sel, want) {
     if (find(sel.leave)) return { s: 'in-call' };
     if (hasText(sel.deniedText)) return { s: 'denied' };

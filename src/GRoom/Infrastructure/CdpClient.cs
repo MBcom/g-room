@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace GRoom.Infrastructure;
 
 /// <summary>
-/// Minimaler Chrome-DevTools-Protocol-Client (ohne Playwright/Puppeteer).
-/// Chrome wird von uns ohne Automation-Flags gestartet, damit Google-Login und Meet sich wie ein normaler Browser verhalten.
+/// Minimal Chrome DevTools Protocol client (no Playwright/Puppeteer).
+/// Chrome runs without automation flags, so Google sign-in and Meet behave like in a normal browser.
 /// </summary>
 public sealed class CdpClient : IAsyncDisposable
 {
@@ -24,7 +24,7 @@ public sealed class CdpClient : IAsyncDisposable
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
 
-    /// <summary>Verbindet sich mit dem ersten "page"-Target der Chrome-Instanz am Debug-Port.</summary>
+    /// <summary>Connects to the first "page" target of the Chrome instance on the debug port.</summary>
     public static async Task<CdpClient> ConnectToPageAsync(int port, CancellationToken ct)
     {
         var list = await Http.GetStringAsync($"http://127.0.0.1:{port}/json/list", ct);
@@ -41,7 +41,8 @@ public sealed class CdpClient : IAsyncDisposable
 
         var c = new CdpClient();
         c._ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-        await c._ws.ConnectAsync(new Uri(wsUrl), ct);
+        try { await c._ws.ConnectAsync(new Uri(wsUrl), ct); }
+        catch { await c.DisposeAsync(); throw; }
         c._recvLoop = Task.Run(c.ReceiveLoop);
         return c;
     }
@@ -52,9 +53,13 @@ public sealed class CdpClient : IAsyncDisposable
         var tcs = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = tcs;
         var payload = JsonSerializer.SerializeToUtf8Bytes(new { id, method, @params = @params ?? new { } });
-        await _sendLock.WaitAsync(ct);
-        try { await _ws.SendAsync(payload, WebSocketMessageType.Text, true, ct); }
-        finally { _sendLock.Release(); }
+        try
+        {
+            await _sendLock.WaitAsync(ct);
+            try { await _ws.SendAsync(payload, WebSocketMessageType.Text, true, ct); }
+            finally { _sendLock.Release(); }
+        }
+        catch { _pending.TryRemove(id, out _); throw; }
 
         using var tcts = CancellationTokenSource.CreateLinkedTokenSource(ct, _cts.Token);
         tcts.CancelAfter(timeout ?? TimeSpan.FromSeconds(20));
@@ -63,7 +68,7 @@ public sealed class CdpClient : IAsyncDisposable
         finally { _pending.TryRemove(id, out _); }
     }
 
-    /// <summary>Runtime.evaluate mit awaitPromise/returnByValue. Wirft bei JS-Exceptions.</summary>
+    /// <summary>Runtime.evaluate with awaitPromise/returnByValue. Throws on JS exceptions.</summary>
     public async Task<JsonElement> EvaluateAsync(string expression, CancellationToken ct = default)
     {
         var r = await SendAsync("Runtime.evaluate", new { expression, awaitPromise = true, returnByValue = true, userGesture = true }, ct: ct);
@@ -110,10 +115,10 @@ public sealed class CdpClient : IAsyncDisposable
                 }
             }
         }
-        catch { /* Verbindung weg – Aufrufer verbindet neu */ }
+        catch { /* connection lost, the caller reconnects */ }
         finally
         {
-            foreach (var kv in _pending) kv.Value.TrySetException(new WebSocketException("CDP getrennt"));
+            foreach (var kv in _pending) kv.Value.TrySetException(new WebSocketException("CDP disconnected"));
         }
     }
 
