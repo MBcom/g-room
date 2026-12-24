@@ -1,0 +1,142 @@
+<main id="main">
+<section class="hero wrap">
+<div class="hero-text">
+<h1>Google Meet rooms on hardware you choose</h1>
+<p class="lead">G-Room turns a Linux mini-PC, standard monitors, IP cameras and a ceiling microphone into a meeting room that people start with one tap. Self-hosted, open source, and no Meet hardware license per device.</p>
+<p class="actions"><a class="btn primary" href="{{github}}/releases/latest">Download .deb</a><a class="btn" href="{{github}}">View on GitHub</a></p>
+<p class="note">For Debian 12, Debian 13 and Ubuntu 24.04. <a href="{{docs}}">Read the setup guide</a></p>
+</div>
+
+<div class="room" data-state="idle" data-muted="false" role="group" aria-label="Demo of a meeting room with two displays and a touch panel">
+<div class="wall">
+<div class="screen people">
+<div class="idle"><b class="clock">10:28</b><span>Tuesday, 12 May</span><strong>Room New York</strong><span class="next">Next: 10:30 Sprint review</span></div>
+<div class="call" aria-hidden="true">
+<svg viewBox="0 0 320 180"><g class="tiles"><rect x="6" y="6" width="151" height="81" rx="7" fill="#253049"/><rect x="163" y="6" width="151" height="81" rx="7" fill="#24343d"/><rect x="6" y="93" width="151" height="81" rx="7" fill="#2f2b45"/><rect x="163" y="93" width="151" height="81" rx="7" fill="#1f3a5c"/></g><g fill="#9dbcff"><circle cx="81" cy="38" r="12"/><path d="M57 87a24 24 0 0 1 48 0z"/></g><g fill="#7fd1c1"><circle cx="238" cy="38" r="12"/><path d="M214 87a24 24 0 0 1 48 0z"/></g><g fill="#c3b1f5"><circle cx="81" cy="125" r="12"/><path d="M57 174a24 24 0 0 1 48 0z"/></g><g fill="#c9daff"><circle cx="207" cy="138" r="6"/><circle cx="238" cy="135" r="6"/><circle cx="269" cy="138" r="6"/><path d="M194 165a13 13 0 0 1 26 0zM225 162a13 13 0 0 1 26 0zM256 165a13 13 0 0 1 26 0z"/><path d="M184 165h108l12 9H172z" fill="#5f86c9"/></g></svg>
+</div>
+<div class="joining" aria-hidden="true">Joining</div>
+</div>
+<div class="screen slides">
+<div class="idle left"><svg viewBox="0 0 72 72" aria-hidden="true" fill="none" stroke="#3d8bfd" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="60" height="38" rx="6"/><path d="M36 40V22M28 30l8-8 8 8M24 60h24"/></svg><strong>Presentations show up here</strong><span>Join from your laptop and click Present now.</span></div>
+<div class="call" aria-hidden="true"><svg viewBox="0 0 320 180"><rect x="6" y="6" width="308" height="168" rx="7" fill="#f4f5f8"/><path d="M26 32h96" stroke="#141821" stroke-width="8" stroke-linecap="round"/><path d="M26 50h62" stroke="#a3aec2" stroke-width="5" stroke-linecap="round"/><path d="M26 150h268" stroke="#d5dae4" stroke-width="2"/><g fill="#1d4ed8"><rect x="40" y="112" width="30" height="38" rx="3"/><rect x="92" y="96" width="30" height="54" rx="3"/><rect x="144" y="104" width="30" height="46" rx="3"/><rect x="196" y="76" width="30" height="74" rx="3"/><rect x="248" y="52" width="30" height="98" rx="3"/></g></svg></div>
+<div class="joining" aria-hidden="true">Joining</div>
+</div>
+</div>
+<div class="panel">
+<div class="panel-idle">
+<div><strong>Sprint review</strong><span>10:30 to 11:30</span></div>
+<button type="button" data-start disabled>Start</button>
+</div>
+<div class="panel-live">
+<div><strong><i></i>Live <span data-timer>00:00</span></strong><span>Sprint review</span></div>
+<button type="button" class="quiet" data-mute>Mute</button><button type="button" class="end" data-end>End</button>
+</div>
+</div>
+<p class="hint">Try it: tap Start on the touch panel.</p>
+<p class="sr" aria-live="polite" data-say></p>
+</div>
+</section>
+
+<section class="wrap values" aria-label="Why G-Room">
+<div><h2>No hardware license</h2><p>G-Room drives ordinary Chrome windows signed in with your own Google accounts. You do not need a Meet hardware license for each room device.</p></div>
+<div><h2>Standard parts</h2><p>Any x86 or ARM Linux PC, any monitor, any camera with an RTSP stream, any USB microphone. Replace one part without replacing the room.</p></div>
+<div><h2>Yours to run and change</h2><p>It runs on the room PC, with no extra cloud service in between. The code is AGPL-3.0, so you can read it, fix it and share it.</p></div>
+</section>
+
+<section class="wrap" id="how-it-works">
+<h2>How it works</h2>
+<p class="sub">One small PC connects everything in the room. Cameras and microphones are turned into normal webcam and microphone devices, and three Chrome windows run in kiosk mode, one per screen.</p>
+<div class="flow" role="list" aria-label="Signal paths from the room devices to the screens">
+<div class="path" role="listitem"><b>Camera 1</b><span>ffmpeg reads the RTSP stream</span><span>v4l2loopback virtual webcam</span><span class="chrome">Chrome A in kiosk mode</span><b class="out">Participants display</b></div>
+<div class="path" role="listitem"><b>Camera 2</b><span>ffmpeg reads the RTSP stream</span><span>v4l2loopback virtual webcam</span><span class="chrome">Chrome B in kiosk mode, muted</span><b class="out">Presentation display</b></div>
+<div class="path" role="listitem"><b>Ceiling and USB mics</b><span>PipeWire mixes all inputs</span><span>Echo cancellation, if needed</span><span class="chrome">Chrome A, the only one with sound</span><b class="out">Speakers</b></div>
+<div class="path" role="listitem"><b>Google Calendar</b><span>Read-only access to the room calendar</span><span>G-Room controller</span><span class="chrome">Chrome C in kiosk mode</span><b class="out">Calendar touch panel</b></div>
+</div>
+<p>When someone taps Start, the controller opens the meeting in Chrome A and Chrome B over the DevTools protocol, picks the right camera and microphone, joins and sets the layout. When the host ends the call, or the booking is over, both displays return to idle.</p>
+</section>
+
+<section class="band" id="features"><div class="wrap">
+<h2>What you get</h2>
+<ul class="features">
+<li><h3>One-tap start</h3><p>The touch panel lists today's bookings. Tap Start, or type a meeting code.</p></li>
+<li><h3>Two displays, two views</h3><p>People on one screen, shared content on the other, each with its own camera.</p></li>
+<li><h3>Cameras that recover</h3><p>If a camera drops out, Meet sees a placeholder image while G-Room reconnects.</p></li>
+<li><h3>Room audio, mixed</h3><p>Combine ceiling and table microphones, with WebRTC echo cancellation when the hardware has none.</p></li>
+<li><h3>Door sign and tablets</h3><p>Any device with a browser can show the booking status or control the room. Each gets its own token.</p></li>
+<li><h3>Private stays private</h3><p>Private bookings only show as private. Calendar entries on the panels never include Meet links.</p></li>
+<li><h3>Leaves on time</h3><p>The room hangs up when the meeting is over, so nobody sits in an empty call by accident.</p></li>
+<li><h3>Setup in the browser</h3><p>Screens, cameras with a test image, audio, accounts, calendar, status and logs in one admin portal.</p></li>
+<li><h3>Fixable without an update</h3><p>If Google renames a button, edit a text pattern in the admin portal. No rebuild, no restart.</p></li>
+</ul>
+</div></section>
+
+<section class="wrap" id="screens">
+<h2>The screens</h2>
+<div class="gallery">
+{{gallery}}
+</div>
+</section>
+
+<section class="wrap" id="hardware">
+<h2>What to buy</h2>
+<p class="sub">An example for a medium or large room. A small room works with one display, one camera and a tablet.</p>
+<div class="table" tabindex="0" role="region" aria-label="Example hardware list"><table>
+<thead><tr><th scope="col">Part</th><th scope="col">Example</th><th scope="col">What matters</th></tr></thead>
+<tbody>
+<tr><th scope="row">Room PC</th><td>Mini-PC with a recent quad-core CPU and 16 GB RAM</td><td>One video output per screen, hardware video decoding, wired network</td></tr>
+<tr><th scope="row">Displays</th><td>Two standard monitors, TVs or projectors</td><td>Full HD is the default, positions and sizes are configurable</td></tr>
+<tr><th scope="row">Touch panel</th><td>Touch monitor on the room PC, or any tablet</td><td>A tablet only needs a browser with a kiosk mode</td></tr>
+<tr><th scope="row">Cameras</th><td>One or two IP cameras, fixed or PTZ</td><td>RTSP stream in H.264, 1080p at 30 fps</td></tr>
+<tr><th scope="row">Microphone</th><td>Ceiling array such as Shure Stem, or a USB speakerphone</td><td>USB is simplest. Dante and AES67 are possible</td></tr>
+<tr><th scope="row">Speakers</th><td>Display speakers or a small amplifier</td><td>Anything PipeWire can use as an output</td></tr>
+<tr><th scope="row">Door sign</th><td>Tablet or small display (optional)</td><td>Shows free or busy and the next bookings</td></tr>
+</tbody></table></div>
+<p><a href="{{docs}}hardware/">Hardware guide with room sizes and audio wiring</a></p>
+</section>
+
+<section class="wrap" id="compare">
+<h2>G-Room or commercial Meet hardware?</h2>
+<p class="sub">Certified room kits are a good product. They fit a different need.</p>
+<div class="table" tabindex="0" role="region" aria-label="Comparison with commercial Meet room hardware"><table>
+<thead><tr><th scope="col"></th><th scope="col">G-Room</th><th scope="col">Commercial Meet room hardware</th></tr></thead>
+<tbody>
+<tr><th scope="row">License</th><td>AGPL-3.0, no license fee. Google accounts for the room are up to you</td><td>Meet hardware license per device, in addition to the hardware</td></tr>
+<tr><th scope="row">Hardware</th><td>Your choice of PC, monitors, cameras and microphones</td><td>Certified kits and accessories</td></tr>
+<tr><th scope="row">Joining a meeting</th><td>Automates the Meet website in Chrome (unofficial)</td><td>Dedicated room software, supported by Google</td></tr>
+<tr><th scope="row">When Meet changes</th><td>Text patterns may need an update by you or the community</td><td>Handled by the vendor</td></tr>
+<tr><th scope="row">Management</th><td>Admin portal on each room PC</td><td>Central management in the Google Admin console</td></tr>
+<tr><th scope="row">Support</th><td>Community, on GitHub</td><td>Vendor support and warranty</td></tr>
+<tr><th scope="row">Source code</th><td>Open, can be changed</td><td>Closed</td></tr>
+<tr><th scope="row">Setup</th><td>You need basic Linux and network skills</td><td>Guided enrollment</td></tr>
+</tbody></table></div>
+</section>
+
+<section class="band" id="limits"><div class="wrap limits">
+<div><h2>Know the limits</h2><p>Read these before you plan a room.</p></div>
+<ul>
+<li><h3>The Meet automation is unofficial</h3><p>G-Room clicks the same buttons a person would. Google can change the page at any time, and joining can stop working until the patterns are updated. Check with a test meeting after changes and keep a fallback, such as a laptop.</p></li>
+<li><h3>No support contract</h3><p>If a room must work without anyone on site who can look at a log, buy certified hardware.</p></li>
+<li><h3>Best with two room accounts</h3><p>The participants and presentation windows each need a signed-in Google profile. Sharing one account works only if Meet offers to join from a second device.</p></li>
+<li><h3>Not there yet</h3><p>PTZ presets, a volume slider on the panel, new meetings without a code and management of many rooms are on the <a href="{{docs}}roadmap/">roadmap</a>.</p></li>
+</ul>
+</div></section>
+
+<section class="wrap" id="faq">
+<h2>Questions</h2>
+<div class="faq">
+<details><summary>Is this allowed?</summary><p>G-Room signs in with accounts you own and joins meetings as a normal participant. It is not an official integration, and we cannot give legal advice. Check your agreement with Google and your internal rules before you roll it out.</p></details>
+<details><summary>Do I need Google Workspace?</summary><p>For the calendar, yes: G-Room reads the room calendar through a service account with domain-wide delegation, which only exists in Workspace. Without the calendar you can still join meetings by code.</p></details>
+<details><summary>Which cameras work?</summary><p>IP cameras with an RTSP stream. The admin portal has path examples for common makes and a test image button. USB webcams are not supported at the moment.</p></details>
+<details><summary>Do I need a Shure Stem system?</summary><p>No. Any microphone that shows up as a Linux audio device works. Stem is documented in detail because it can be connected in several ways.</p></details>
+<details><summary>Can remote participants tell the difference?</summary><p>They see a participant with the name of the room account. With two displays the room appears twice, once per camera, and only one of them has a microphone.</p></details>
+<details><summary>Where does my data go?</summary><p>Settings, camera passwords and browser profiles stay on the room PC. G-Room talks to your cameras, to Google Calendar and, through Chrome, to Google Meet. It has no telemetry, and this website does not track you.</p></details>
+<details><summary>Can I use it with Zoom or Teams?</summary><p>No. The automation is written for Google Meet.</p></details>
+</div>
+</section>
+
+<section class="wrap cta">
+<h2>Set up your first room</h2>
+<p>Install the package, open the admin portal, sign in the room accounts and run a test meeting.</p>
+<p class="actions"><a class="btn primary" href="{{github}}/releases/latest">Download .deb</a><a class="btn" href="{{docs}}installation/">Installation guide</a><a class="btn" href="{{github}}">GitHub</a></p>
+</section>
+</main>
