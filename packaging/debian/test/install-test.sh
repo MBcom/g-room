@@ -66,6 +66,11 @@ esac
 apt-get install -y -qq --no-install-recommends curl "$headers" >"$WORK/apt.log" 2>&1 ||
   { tail -30 "$WORK/apt.log"; fail "prerequisites"; }
 
+if [[ $SYSTEMD ]]; then
+  # GitHub runners pin XDG_RUNTIME_DIR to their own user for everyone, which breaks PipeWire for others.
+  grep XDG_RUNTIME_DIR /etc/environment || true
+  sed -i '/^XDG_RUNTIME_DIR=/d' /etc/environment
+fi
 if [[ $SYSTEMD && $headers == *-azure ]]; then
   # CI runners ship a reduced kernel without the video core module.
   apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
@@ -107,6 +112,8 @@ if [[ -f /usr/lib/g-room/MeetRoom.dll ]]; then
 fi
 if [[ $SYSTEMD ]]; then
   check "user service active" user_systemctl is-active g-room.service
+  check "PipeWire answers for the kiosk user" runuser -u g-room -- \
+    env XDG_RUNTIME_DIR="/run/user/$(id -u g-room)" pactl info
   modprobe v4l2loopback || fail "modprobe v4l2loopback"
   check "virtual camera 1" test -e /dev/video10
   check "virtual camera 2" test -e /dev/video11
@@ -158,6 +165,11 @@ for path in /etc/g-room /var/lib/g-room /usr/lib/g-room /etc/modprobe.d/g-room.c
   /etc/opt/chrome/policies/managed/g-room.json; do
   refute "$path removed" test -e "$path"
 done
-refute "user removed" getent passwd g-room
+if getent passwd g-room; then
+  grep -a userdel "$WORK/apt.log" || true
+  ps -u g-room -o pid,ppid,lstart,cgroup,args || true
+  fail "user removed"
+fi
+echo "ok: user removed"
 
 printf '\nAll checks passed.\n'
