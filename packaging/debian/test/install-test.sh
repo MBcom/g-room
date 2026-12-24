@@ -88,8 +88,13 @@ done
 check "linger enabled" test -e /var/lib/systemd/linger/g-room
 refute "kiosk login is off by default" g-room-setup-kiosk status
 check "module options parsed" grep -q 'card_label="G-Room Cam 1"' <(modprobe --showconfig)
-dkms status
-check "v4l2loopback built by DKMS" grep -q '^v4l2loopback.*installed' <(dkms status)
+if command -v dkms >/dev/null; then
+  dkms status
+  check "v4l2loopback built by DKMS" grep -q '^v4l2loopback.*installed' <(dkms status)
+else
+  # Some Ubuntu kernels bring the module along and satisfy the dependency themselves.
+  check "v4l2loopback provided by the kernel" modinfo v4l2loopback
+fi
 refute "wrapper refuses to run without password" env -u GROOM_ADMIN_PASSWORD g-room
 if missing="$(find /usr/lib/g-room -name '*.so' -exec ldd {} + | grep 'not found')"; then fail "missing libraries: $missing"; fi
 check "systemd unit is valid" env XDG_RUNTIME_DIR="$WORK" systemd-analyze --user verify /usr/lib/systemd/user/g-room.service
