@@ -87,7 +87,7 @@ for g in video audio render input; do
 done
 check "linger enabled" test -e /var/lib/systemd/linger/g-room
 refute "kiosk login is off by default" g-room-setup-kiosk status
-check "module options parsed" grep -q 'card_label="G-Room Cam 1"' <(modprobe --showconfig)
+check "module options parsed" grep -q 'card_label="G-Room Cam 1,G-Room Cam 2"' <(modprobe --showconfig)
 if command -v dkms >/dev/null; then
   dkms status
   check "v4l2loopback built by DKMS" grep -q '^v4l2loopback.*installed' <(dkms status)
@@ -110,7 +110,8 @@ if [[ $SYSTEMD ]]; then
   modprobe v4l2loopback || fail "modprobe v4l2loopback"
   check "virtual camera 1" test -e /dev/video10
   check "virtual camera 2" test -e /dev/video11
-  is "camera label" "$(cat /sys/class/video4linux/video10/name)" "G-Room Cam 1"
+  is "camera 1 label" "$(cat /sys/class/video4linux/video10/name)" "G-Room Cam 1"
+  is "camera 2 label" "$(cat /sys/class/video4linux/video11/name)" "G-Room Cam 2"
 else
   set -a; . "$ENV_FILE"; set +a
   setsid runuser -u g-room -- g-room >"$WORK/app.log" 2>&1 &
