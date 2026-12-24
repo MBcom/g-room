@@ -1,102 +1,105 @@
 <!DOCTYPE html>
-<html lang="de" translate="no">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Raum-Info</title>
-<link rel="stylesheet" href="/shared.css">
+<title>G-Room door sign</title>
+<link rel="stylesheet" href="/shared/kiosk.css">
 <style>
-  /* Türschild / Raum-Info: funktioniert quer (Monitor) und hoch (Tablet neben der Tür) */
-  body{overflow:hidden;user-select:none;-webkit-user-select:none}
-  .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:100vh}
-  @media (orientation:portrait){ .wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr} }
-  .status{padding:6vmin 5vmin;display:flex;flex-direction:column;gap:2.4vmin;transition:background .4s}
-  .status.free{background:linear-gradient(160deg,rgba(47,191,113,.28),rgba(47,191,113,.08))}
-  .status.soon{background:linear-gradient(160deg,rgba(242,169,59,.30),rgba(242,169,59,.08))}
-  .status.busy{background:linear-gradient(160deg,rgba(229,72,77,.32),rgba(229,72,77,.08))}
-  .room{font-size:4.6vmin;font-weight:700}
-  .clock{font-size:3vmin;color:var(--muted)}
-  .state{font-size:13vmin;font-weight:800;letter-spacing:-.03em;line-height:.95;margin-top:auto}
-  .free .state{color:var(--ok)} .soon .state{color:var(--warn)} .busy .state{color:var(--bad)}
-  .until{font-size:4vmin;font-weight:500}
-  .now{padding:2.4vmin 2.6vmin;border-radius:var(--radius);background:rgba(15,20,32,.55)}
-  .now .lbl{font-size:2vmin;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:700}
-  .now .t{font-size:3.6vmin;font-weight:600;margin-top:.4vmin}
-  .now .m{font-size:2.4vmin;color:var(--muted);margin-top:.4vmin}
-  .call{display:inline-flex;align-items:center;gap:.6em;font-size:2.2vmin;font-weight:600;color:var(--text)}
-  .call .dot{width:1.4vmin;height:1.4vmin;background:var(--bad);border-radius:50%;animation:pulse 1.6s infinite}
-  @keyframes pulse{50%{opacity:.25}}
-  .agenda{padding:5vmin 4.5vmin;overflow:hidden;display:flex;flex-direction:column;gap:2vmin;min-height:0}
-  .day h3{margin:0 0 1.2vmin;font-size:2.2vmin;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
-  .ev{display:grid;grid-template-columns:15vmin 1fr;gap:2vmin;padding:1.6vmin 2vmin;border-radius:12px;background:var(--panel);margin-bottom:1vmin;border-left:.6vmin solid transparent}
-  .ev.current{border-left-color:var(--bad);background:var(--panel2)}
-  .ev.past{opacity:.38}
-  .ev .tm{font-size:2.4vmin;font-weight:600;font-variant-numeric:tabular-nums}
-  .ev .ti{font-size:2.5vmin;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .ev .or{font-size:1.9vmin;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .empty{color:var(--muted);font-size:2.4vmin;padding:1vmin 0}
-  .err{position:fixed;bottom:1.5vmin;right:2vmin;font-size:1.6vmin;color:var(--warn)}
+  /* Portrait (tablet next to the door) is the reference; landscape puts both parts side by side */
+  html{font-size:min(calc(100vw/72),calc(100vh/128))}
+  body{display:flex;flex-direction:column;height:100vh}
+  .top{--sbg:#3A1A22;--card:#24121A;--fg:#FF8A8A;--sub:#D9B8BF;padding:5.6rem 4.8rem 4.4rem;display:flex;flex-direction:column;gap:2.8rem;background:var(--sbg);transition:background .4s;min-width:0}
+  .top.free{--sbg:#11332A;--card:#0C221C;--fg:#6EE7B7;--sub:#A9D3C2}
+  .top.soon{--sbg:#3A2A10;--card:#241A0A;--fg:#FFC66B;--sub:#DCC9A3}
+  .line{display:flex;justify-content:space-between;align-items:baseline;gap:2rem}
+  .room{font-size:3.4rem;font-weight:700}
+  .clock{font-size:2.2rem;color:var(--sub);font-variant-numeric:tabular-nums}
+  .state{font-size:12rem;font-weight:800;letter-spacing:-.4rem;line-height:.95;color:var(--fg)}
+  .long .state{font-size:8.6rem}
+  .until{font-size:3.4rem;font-weight:500;margin-top:1rem}
+  .now{background:var(--card);border-radius:1.8rem;padding:2.2rem 2.4rem;display:flex;flex-direction:column;gap:.6rem;min-width:0}
+  .now .l{font-size:1.4rem;font-weight:700;letter-spacing:.15rem;text-transform:uppercase;color:var(--sub)}
+  .now .t{font-size:2.8rem;font-weight:600}
+  .now .m{font-size:1.8rem;color:var(--sub)}
+  .call{display:inline-flex;align-items:center;gap:1rem;font-size:1.8rem;font-weight:600}
+  .call .dot{width:1.2rem;height:1.2rem;background:var(--fg)}
+  .agenda{padding:4rem 4.8rem;display:flex;flex-direction:column;gap:2.8rem;flex:1;min-height:0;min-width:0;overflow:hidden}
+  .day{display:flex;flex-direction:column;gap:1rem}
+  .day h2{margin-bottom:.4rem;font-size:1.6rem;font-weight:700;letter-spacing:.15rem;text-transform:uppercase;color:var(--muted)}
+  .ev{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2rem;padding:1.6rem 2rem;border-radius:1.4rem;background:var(--panel)}
+  .ev.now-ev{background:#2A1D2B}
+  .ev.past{opacity:.62}
+  .ev .tm,.ev .t{font-size:2rem;font-weight:600;font-variant-numeric:tabular-nums}
+  .ev .o{font-size:1.6rem;color:var(--muted);margin-top:.2rem}
+  .empty{font-size:1.8rem;color:var(--muted)}
+  .err{position:fixed;bottom:0;left:0;right:0;padding:1.2rem;text-align:center;font-size:1.5rem;color:#FFC66B;background:#0F1420}
+  @media (orientation:landscape){
+    html{font-size:min(calc(100vw/128),calc(100vh/76))}
+    body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+    .top .big{margin-top:auto}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <section class="status free" id="status">
-    <div><div class="room" id="room">…</div><div class="clock" id="clock"></div></div>
-    <div>
-      <div class="state" id="state">Frei</div>
-      <div class="until" id="until"></div>
-    </div>
-    <div class="now" id="nowBox" hidden><div class="lbl" id="nowLbl"></div><div class="t" id="nowTitle"></div><div class="m" id="nowMeta"></div></div>
-    <div class="call" id="call" hidden><span class="dot"></span>Videokonferenz läuft</div>
+  <section class="top free" id="top">
+    <div class="line"><div class="room ell" id="room">&nbsp;</div><div class="clock" id="clock"></div></div>
+    <div class="big"><div class="state" id="state">&nbsp;</div><div class="until" id="until">&nbsp;</div></div>
+    <div class="now" id="now" hidden><span class="l" id="nowL"></span><span class="t ell" id="nowT"></span><span class="m ell" id="nowM"></span></div>
+    <span class="call" id="call" hidden><span class="dot"></span><span data-t="videoCall">Video call in progress</span></span>
   </section>
   <section class="agenda" id="agenda"></section>
-</div>
-<div class="err" id="err"></div>
+  <div class="err" id="err" role="status" hidden></div>
+<script src="/shared/kiosk.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const TOKEN = new URLSearchParams(location.search).get('token');
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const hm = d => new Date(d).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-const dayLabel = (iso, i) => i === 0 ? 'Heute' : i === 1 ? 'Morgen'
-  : new Date(iso + 'T12:00:00').toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
-
-function tick(){
-  const n = new Date();
-  $('clock').textContent = n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'}) + ' · ' + hm(n);
-}
+const note = t => { $('err').hidden = !t; $('err').textContent = t ?? ''; };
+const tick = () => { $('clock').textContent = hm(new Date()); };
+const dayLabel = (iso, i) => i === 0 ? T.today : i === 1 ? T.tomorrow : longDate(iso + 'T12:00:00');
 
 async function load(){
-  try {
-    const r = await fetch('/api/room/info', { headers: TOKEN ? {'X-Room-Token': TOKEN} : {} });
-    if (r.status === 401) { $('err').textContent = 'Kein Zugriff – Geräte-Token im Admin-Portal prüfen'; return; }
-    const d = await r.json();
-    $('room').textContent = d.room;
-    $('status').className = 'status ' + d.status;
-    $('state').textContent = { free: 'Frei', soon: 'Gleich belegt', busy: 'Belegt' }[d.status];
-    $('until').textContent = d.status === 'busy' ? `bis ${hm(d.busyUntil)}`
-      : d.freeUntil ? `bis ${hm(d.freeUntil)}` : 'für den Rest des Tages';
-    const show = d.current || d.next;
-    $('nowBox').hidden = !show;
-    if (show) {
-      $('nowLbl').textContent = d.current ? 'Aktuell' : 'Als Nächstes';
-      $('nowTitle').textContent = show.title;
-      $('nowMeta').textContent = `${hm(show.start)}–${hm(show.end)}${show.organizer ? ' · ' + show.organizer : ''}`;
-    }
-    $('call').hidden = !d.inCall;
-    $('agenda').innerHTML = d.days.map((day, i) => `
-      <div class="day"><h3>${dayLabel(day.date, i)}</h3>
-        ${day.events.length ? day.events.map(e => `
-          <div class="ev ${e.current ? 'current' : ''} ${e.past ? 'past' : ''}">
-            <div class="tm">${hm(e.start)}<br><span style="color:var(--muted);font-weight:400">${hm(e.end)}</span></div>
-            <div><div class="ti">${esc(e.title)}</div><div class="or">${esc(e.organizer ?? '')}</div></div>
-          </div>`).join('') : '<div class="empty">Keine Buchungen</div>'}
-      </div>`).join('');
-    $('err').textContent = d.calendarError ? 'Kalender nicht erreichbar – zeige letzten Stand' : '';
-  } catch { $('err').textContent = 'Keine Verbindung zum Raum-PC'; }
+  let d;
+  try { d = await api('/api/room/info'); } catch (e) { note(problemText(e)); return; }
+  setLang(d.lang);
+  $('room').textContent = d.room;
+  $('state').textContent = T[d.status];
+  $('top').className = `top ${d.status}${T[d.status].length > 7 ? ' long' : ''}`;
+  $('until').textContent = d.status === 'busy' ? (d.busyUntil ? T.until(hm(d.busyUntil)) : '') : d.freeUntil ? T.until(hm(d.freeUntil)) : T.restOfDay;
+  const e = d.current ?? d.next;
+  $('now').hidden = !e;
+  if (e){
+    $('nowL').textContent = d.current ? T.now : T.next;
+    $('nowT').textContent = eventTitle(e);
+    const other = new Date(e.start).toDateString() !== new Date().toDateString() ? longDate(e.start) + ', ' : '';
+    $('nowM').textContent = `${other}${hm(e.start)}–${hm(e.end)}${e.organizer ? ' · ' + e.organizer : ''}`;
+  }
+  $('call').hidden = !d.inCall;
+  $('agenda').innerHTML = d.days.map((day, i) => `
+    <div class="day"><h2>${esc(dayLabel(day.date, i))}</h2>${day.events.map(e => `
+      <div class="ev ${e.current ? 'now-ev' : ''} ${e.past ? 'past' : ''}"><div class="tm">${hm(e.start)}</div>
+        <div><div class="t ell">${esc(eventTitle(e))}</div>${e.organizer ? `<div class="o ell">${esc(e.organizer)}</div>` : ''}</div></div>`).join('') || `<div class="empty">${T.noBookings}</div>`}
+    </div>`).join('');
+  fit();
+  note(d.calendarError ? T.calendarDown : null);
 }
-tick(); load(); setInterval(tick, 10000); setInterval(load, 30000);
-document.addEventListener('contextmenu', e => e.preventDefault());
+
+/** A door sign cannot scroll: drop past meetings first, then whole entries from the end. */
+function fit(){
+  const a = $('agenda'), over = () => a.scrollHeight > a.clientHeight + 1;
+  while (over()){
+    const past = a.querySelector('.ev.past');
+    if (past) { past.remove(); continue; }
+    const day = a.lastElementChild;
+    if (!day) break;
+    const evs = day.querySelectorAll('.ev');
+    if (evs.length > 1) evs[evs.length - 1].remove();
+    else if (a.children.length > 1) day.remove();
+    else break;
+  }
+}
+const loop = () => load().finally(() => setTimeout(loop, 30000));
+setLang('en'); tick(); loop(); setInterval(tick, 5000);
+addEventListener('resize', load);
 </script>
 </body>
 </html>

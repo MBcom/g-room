@@ -1,213 +1,245 @@
 <!DOCTYPE html>
-<html lang="de" translate="no">
+<html lang="en" translate="no">
 <head>
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>MeetRoom Touch</title>
-<link rel="stylesheet" href="/shared.css">
+<title>G-Room controls</title>
+<link rel="stylesheet" href="/shared/kiosk.css">
 <style>
-  body{overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-  .app{display:grid;grid-template-columns:38% 1fr;height:100vh}
-  .left{padding:4vh 3vw;display:flex;flex-direction:column;gap:2vh;background:linear-gradient(160deg,#141b2b,#0f1420)}
-  .room{font-size:2.6vw;font-weight:700}
-  .clock{font-size:7vw;font-weight:200;letter-spacing:-.03em;line-height:1}
-  .date{color:var(--muted);font-size:1.3vw}
-  .busy{margin-top:auto;padding:2.2vh 1.6vw;border-radius:var(--radius);background:var(--panel)}
-  .busy h3{margin:0 0 .4em;font-size:1.1vw;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
-  .busy .t{font-size:1.7vw;font-weight:600}
-  .actions{display:flex;gap:1vw}
-  .btn{flex:1;padding:2.2vh 1vw;border-radius:var(--radius);background:var(--panel2);font-size:1.3vw;font-weight:600;transition:transform .08s}
-  .btn:active{transform:scale(.97)}
-  .btn.primary{background:var(--accent)}
-  .btn.danger{background:var(--bad)}
-  .right{padding:4vh 3vw;display:flex;flex-direction:column;min-height:0}
-  .right h2{margin:0 0 2vh;font-size:1.5vw;font-weight:600}
-  .list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:1.4vh;padding-right:.5vw}
-  .ev{display:grid;grid-template-columns:8vw 1fr auto;align-items:center;gap:1.4vw;padding:2.2vh 1.6vw;border-radius:var(--radius);
-      background:var(--panel);border:2px solid transparent}
-  .ev.current{border-color:var(--accent)}
-  .ev.past{opacity:.4}
-  .ev .time{font-size:1.3vw;font-weight:600;line-height:1.3}
-  .ev .time small{display:block;color:var(--muted);font-weight:400}
-  .ev .title{font-size:1.4vw;font-weight:600}
-  .ev .org{color:var(--muted);font-size:1vw;margin-top:.3em}
-  .ev .go{padding:1.6vh 1.6vw;border-radius:12px;background:var(--accent);font-weight:700;font-size:1.1vw}
-  .ev .go[disabled]{background:var(--panel2);color:var(--muted)}
-  .empty{color:var(--muted);font-size:1.3vw;padding:4vh 0}
-  .overlay{position:fixed;inset:0;background:rgba(10,14,22,.94);display:none;place-items:center;z-index:10}
-  .overlay.show{display:grid}
-  .card{width:min(70vw,1100px);text-align:center}
-  .card h1{font-size:3vw;margin:.2em 0}
-  .card .sub{color:var(--muted);font-size:1.4vw}
-  .card .big{display:flex;gap:2vw;justify-content:center;margin-top:5vh}
-  .card .big .btn{flex:0 0 18vw;padding:4vh 1vw;font-size:1.6vw}
-  .spinner{width:6vw;height:6vw;border:.6vw solid var(--panel2);border-top-color:var(--accent);border-radius:50%;margin:0 auto 3vh;animation:spin 1s linear infinite}
+  html{font-size:min(calc(100vw/128),calc(100vh/80))}
+  .app{height:100vh;display:grid;grid-template-columns:44rem minmax(0,1fr)}
+  .tb{border-radius:1.6rem;min-height:6.4rem;padding:0 2.4rem;font-size:1.8rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:1rem;background:var(--panel2);transition:transform .08s}
+  .tb:active{transform:scale(.97)}
+  .tb.pri{background:var(--accent);color:#fff}
+  .tb.danger{background:var(--danger);color:#fff}
+  .tb.small{min-height:4.8rem;font-size:1.5rem;background:var(--panel);color:var(--muted)}
+  .tag{display:inline-flex;align-items:center;gap:.8rem;font-size:1.4rem;font-weight:700;text-transform:uppercase;letter-spacing:.1rem}
+  .left{padding:4rem 3.6rem;display:flex;flex-direction:column;gap:2rem;background:#141B2B;min-width:0}
+  .room{font-size:2.6rem;font-weight:700}
+  .clock{font-size:9.6rem;font-weight:300;letter-spacing:-.3rem;line-height:1;font-variant-numeric:tabular-nums}
+  .date{font-size:1.8rem;color:var(--muted);margin-top:.8rem}
+  .state{margin-top:auto;background:#1C2436;border-radius:1.6rem;padding:2rem 2.2rem;display:flex;flex-direction:column;gap:.6rem;min-width:0}
+  .state .u{font-size:2.2rem;font-weight:600}
+  .state .m{font-size:1.5rem;color:var(--muted)}
+  .right{padding:4rem;display:flex;flex-direction:column;gap:1.6rem;min-height:0;min-width:0}
+  .head{display:flex;align-items:baseline;justify-content:space-between}
+  .head h1{font-size:2.4rem;font-weight:600}
+  .head span{font-size:1.5rem;color:var(--muted)}
+  .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1.6rem;scrollbar-width:none}
+  .ev{flex-shrink:0;display:grid;grid-template-columns:9.6rem minmax(0,1fr) auto;align-items:center;gap:2rem;padding:1.8rem 2.2rem;border-radius:1.6rem;background:var(--panel);border:2px solid transparent}
+  .ev.now{border-color:var(--accent)}
+  .ev.past{opacity:.62}
+  .ev .time{font-size:1.8rem;font-weight:600;line-height:1.35}
+  .ev .time span{color:var(--muted);font-weight:400}
+  .ev .t{font-size:2rem;font-weight:600}
+  .ev .o{font-size:1.5rem;color:var(--muted);margin-top:.4rem}
+  .ev .tb,.ev .later{min-width:14rem;text-align:center}
+  .ev .later{font-size:1.5rem;color:var(--muted)}
+  .empty{font-size:1.8rem;color:var(--muted);padding:3rem 0}
+  .note{font-size:1.4rem;color:#FFC66B}
+  .ov{position:fixed;inset:0;background:#0B0F18;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.8rem;text-align:center;padding:4rem;z-index:1}
+  .ov.show{display:flex}
+  .ov.top{z-index:2}
+  .ov h1{font-size:4.4rem;font-weight:700;max-width:110rem;overflow-wrap:anywhere}
+  .ov .sub{font-size:1.8rem;color:var(--muted);max-width:80rem}
+  .timer{font-size:7.2rem;font-weight:300;font-variant-numeric:tabular-nums}
+  .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:1.6rem;margin-top:2.4rem}
+  .btns .tb{min-width:22rem}
+  .vol{display:flex;align-items:center;gap:1rem;margin-top:.8rem}
+  .bar{width:24rem;height:.8rem;border-radius:.4rem;background:var(--panel2);overflow:hidden}
+  .bar div{height:100%;border-radius:.4rem;background:#9DBCFF}
+  .spin{width:7rem;height:7rem;border:.7rem solid var(--panel2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
   @keyframes spin{to{transform:rotate(360deg)}}
-  .kbd{display:grid;grid-template-columns:repeat(10,1fr);gap:.7vw;margin-top:3vh}
-  .kbd button{padding:2.2vh 0;border-radius:10px;background:var(--panel2);font-size:1.5vw;font-weight:600}
-  .code{font-size:3.4vw;font-family:ui-monospace,Menlo,monospace;letter-spacing:.15em;min-height:1.4em;padding:2vh;border-radius:var(--radius);background:var(--panel)}
-  .err{color:var(--bad);font-size:1.2vw;min-height:1.5em;margin-top:1.5vh}
-  .timer{font-size:5vw;font-weight:200;margin-top:1vh}
+  .code{font:600 5.2rem ui-monospace,Menlo,monospace;letter-spacing:.6rem;padding:1.6rem 3.2rem;border-radius:1.6rem;background:var(--panel)}
+  .code i{font-style:normal;color:#4A5876}
+  .err{font-size:1.6rem;color:var(--bad);min-height:2.2rem}
+  .kbd{display:grid;grid-template-columns:repeat(10,8.4rem);gap:.9rem}
+  .kbd button{height:7rem;border-radius:1.2rem;background:var(--panel2);font-size:2.2rem;font-weight:600}
+  .kbd button:active{background:var(--accent)}
+  @media (orientation:portrait){
+    html{font-size:min(calc(100vw/80),calc(100vh/110))}
+    .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+    .kbd{grid-template-columns:repeat(10,6.4rem)}
+  }
 </style>
 </head>
 <body>
 <div class="app">
   <section class="left">
-    <div class="room" id="room">…</div>
+    <div class="room ell" id="room">&nbsp;</div>
     <div>
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
     </div>
-    <div class="busy" id="busy"></div>
-    <div class="actions">
-      <button class="btn" onclick="openCode()">Meeting-Code eingeben</button>
-    </div>
+    <div class="state" id="state"></div>
+    <button type="button" class="tb" id="openCode" data-t="enterCode">Enter code</button>
   </section>
   <section class="right">
-    <h2>Termine heute</h2>
-    <div class="list" id="list"><div class="empty">Lade Termine…</div></div>
+    <div class="head"><h1 data-t="todaysMeetings">Today’s meetings</h1><span id="count"></span></div>
+    <div class="note" id="note" role="status" hidden></div>
+    <div class="list" id="list"></div>
   </section>
 </div>
 
-<div class="overlay" id="ovStarting"><div class="card">
-  <div class="spinner"></div>
-  <h1 id="stTitle">Verbinde…</h1>
-  <div class="sub">Kameras und Bildschirme werden dem Meeting hinzugefügt.</div>
-  <div class="big"><button class="btn" onclick="endMeeting()">Abbrechen</button></div>
-</div></div>
+<div class="ov" id="ovStarting">
+  <div class="spin"></div>
+  <h1 id="stTitle"></h1>
+  <div class="sub" id="stHint" data-t="connectingHint"></div>
+  <div class="btns"><button type="button" class="tb" id="cancelStart" data-t="cancel">Cancel</button></div>
+</div>
 
-<div class="overlay" id="ovCall"><div class="card">
-  <div class="sub">Läuft</div>
+<div class="ov" id="ovCall">
+  <span class="tag" style="color:var(--bad)"><span class="dot"></span><span data-t="live">Live</span></span>
   <h1 id="callTitle"></h1>
-  <div class="timer" id="callTimer">00:00</div>
-  <div class="big">
-    <button class="btn" id="micBtn" onclick="toggleMic()">Mikrofon stumm</button>
-    <button class="btn danger" onclick="endMeeting()">Meeting beenden</button>
+  <div class="timer" id="timer">00:00</div>
+  <div class="btns">
+    <button type="button" class="tb" id="mic">Mute microphone</button>
+    <button type="button" class="tb danger" id="end" data-t="endMeeting">End meeting</button>
   </div>
-</div></div>
+  <div class="vol" id="vol" hidden>
+    <button type="button" class="tb small" id="quieter" data-t="quieter">Quieter</button>
+    <div class="bar" role="meter" id="volMeter" aria-valuemin="0" aria-valuemax="100"><div id="volBar"></div></div>
+    <button type="button" class="tb small" id="louder" data-t="louder">Louder</button>
+  </div>
+</div>
 
-<div class="overlay" id="ovCode"><div class="card">
-  <h1>Meeting-Code</h1>
+<div class="ov" id="ovCode">
+  <h1 data-t="meetingCode">Meeting code</h1>
   <div class="code" id="codeVal"></div>
-  <div class="err" id="codeErr"></div>
+  <div class="err" id="codeErr" role="alert"></div>
   <div class="kbd" id="kbd"></div>
-  <div class="big">
-    <button class="btn" onclick="closeOv('ovCode')">Abbrechen</button>
-    <button class="btn primary" onclick="joinCode()">Beitreten</button>
+  <div class="btns">
+    <button type="button" class="tb" id="codeCancel" data-t="cancel">Cancel</button>
+    <button type="button" class="tb pri" id="codeJoin" data-t="join">Join</button>
   </div>
-</div></div>
+</div>
 
-<div class="overlay" id="ovError"><div class="card">
-  <h1>Das hat nicht geklappt</h1>
+<div class="ov top" id="ovError" role="alertdialog">
+  <h1 data-t="failed">That did not work</h1>
   <div class="sub" id="errMsg"></div>
-  <div class="big"><button class="btn primary" onclick="closeOv('ovError')">OK</button></div>
-</div></div>
+  <div class="btns"><button type="button" class="tb pri" id="errOk" data-t="ok">OK</button></div>
+</div>
 
+<script src="/shared/kiosk.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const hm = d => new Date(d).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
-let status = {}, events = [], lastError = null;
+let status = {}, events = [], prevState = null, loaded = false;
+const show = (id, on) => $(id).classList.toggle('show', on);
+const fail = m => { $('errMsg').textContent = m; show('ovError', true); };
 
 function tick(){
   const n = new Date();
   $('clock').textContent = hm(n);
-  $('date').textContent = n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
-  if (status.meeting) {
-    const s = Math.max(0, Math.floor((n - new Date(status.meeting.startedAt)) / 1000));
-    $('callTimer').textContent = `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  $('date').textContent = longDate(n);
+  if (status.meeting){
+    const s = Math.max(0, Math.floor((n - new Date(status.meeting.startedAt)) / 1000)), h = Math.floor(s / 3600);
+    $('timer').textContent = `${h ? h + ':' : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
   }
 }
 
-// Externes Raum-Tablet: Token aus der URL (?token=…) mitschicken; am Raum-PC (localhost) nicht nötig
-const TOKEN = new URLSearchParams(location.search).get('token');
-async function api(path, body){
-  const headers = {'Content-Type':'application/json'};
-  if (TOKEN) headers['X-Room-Token'] = TOKEN;
-  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body)});
-  const j = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
-  if (!r.ok) throw new Error(j?.error || r.statusText);
-  return j;
-}
+function note(text){ $('note').hidden = !text; $('note').textContent = text ?? ''; }
 
 async function refreshStatus(){
-  try {
-    status = await api('/api/status');
-    $('room').textContent = status.room;
-    const st = status.state;
-    $('ovStarting').classList.toggle('show', st === 'Starting' || st === 'Ending');
-    $('stTitle').textContent = st === 'Ending' ? 'Beende Meeting…' : `Verbinde mit „${status.meeting?.title ?? ''}“…`;
-    $('ovCall').classList.toggle('show', st === 'InCall');
-    if (st === 'InCall') {
-      $('callTitle').textContent = status.meeting?.title ?? '';
-      $('micBtn').textContent = status.micMuted ? 'Mikrofon an' : 'Mikrofon stumm';
-      $('micBtn').classList.toggle('danger', status.micMuted);
-    }
-    if (st === 'Error' && status.error && status.error !== lastError) {
-      lastError = status.error; $('errMsg').textContent = status.error; $('ovError').classList.add('show');
-    }
-    renderBusy();
-  } catch {}
+  try { status = await api('/api/status'); }
+  catch (e) { note(problemText(e)); return; }
+  if (setLang(status.lang)){ renderKeys(); renderCode(); renderList(); tick(); }
+  note(status.calendarError ? T.calendarDown : null);
+  $('room').textContent = status.room;
+  const st = status.state, title = status.meeting?.title ?? '';
+  show('ovStarting', st === 'Starting' || st === 'Ending');
+  $('stTitle').textContent = st === 'Ending' ? T.ending : T.connecting(title);
+  $('stHint').hidden = $('cancelStart').hidden = st === 'Ending';
+  show('ovCall', st === 'InCall');
+  $('callTitle').textContent = title;
+  $('mic').textContent = status.micMuted ? T.unmute : T.mute;
+  $('mic').classList.toggle('danger', !!status.micMuted);
+  renderVolume();
+  if (st === 'Error' && prevState !== 'Error' && prevState !== null) fail(status.error);
+  prevState = st;
+  renderState();
+}
+
+function renderVolume(){
+  $('vol').hidden = status.volume == null;
+  $('volBar').style.width = (status.volume ?? 0) + '%';
+  $('volMeter').setAttribute('aria-valuenow', status.volume ?? 0);
+  $('volMeter').setAttribute('aria-label', T.volume);
 }
 
 async function refreshEvents(force){
-  try { events = await api('/api/calendar/today' + (force ? '?force=true' : '')); } catch { events = []; }
-  renderList(); renderBusy();
+  try { events = await api('/api/calendar/today' + (force ? '?force=true' : '')); loaded = true; }
+  catch { return; } // keep the last known list; refreshStatus reports the problem
+  renderList(); renderState();
 }
 
-function renderBusy(){
-  const cur = events.find(e => e.current && !e.allDay);
-  const nxt = events.find(e => !e.past && !e.current && !e.allDay);
-  $('busy').innerHTML = cur
-    ? `<h3><span class="pill bad"><span class="dot"></span>Belegt</span></h3><div class="t">${esc(cur.title)}</div><div class="muted">bis ${hm(cur.end)}</div>`
-    : `<h3><span class="pill ok"><span class="dot"></span>Frei</span></h3><div class="t">${nxt ? 'bis ' + hm(nxt.start) : 'für den Rest des Tages'}</div>${nxt ? `<div class="muted">Danach: ${esc(nxt.title)}</div>` : ''}`;
+function renderState(){
+  if (!loaded) return;
+  const timed = events.filter(e => !e.allDay), cur = timed.find(e => e.current), next = timed.find(e => !e.past && !e.current);
+  const tag = (color, text) => `<span class="tag" style="color:${color}"><span class="dot"></span>${text}</span>`;
+  $('state').innerHTML = cur
+    ? `${tag('var(--bad)', T.busy)}<span class="u">${T.until(hm(cur.end))}</span><span class="m ell">${esc(T.nowTitle(eventTitle(cur)))}</span>`
+    : `${tag('var(--ok)', T.free)}<span class="u">${next ? T.until(hm(next.start)) : T.restOfDay}</span>${next ? `<span class="m ell">${esc(T.nextTitle(eventTitle(next)))}</span>` : ''}`;
 }
 
+let listHtml = '';
 function renderList(){
   const items = events.filter(e => !e.allDay);
-  if (!items.length) { $('list').innerHTML = '<div class="empty">Keine Termine für heute.</div>'; return; }
-  $('list').innerHTML = items.map(e => `
-    <div class="ev ${e.current ? 'current' : ''} ${e.past ? 'past' : ''}">
-      <div class="time">${hm(e.start)}<small>${hm(e.end)}</small></div>
-      <div><div class="title">${esc(e.title)}</div><div class="org">${esc(e.organizer ?? '')}${e.hasMeet ? '' : ' · kein Meet-Link'}</div></div>
-      ${e.hasMeet && !e.past ? `<button class="go" ${e.joinable ? '' : 'disabled'} data-id="${esc(e.id)}">${e.joinable ? 'Starten' : 'Später'}</button>` : '<span></span>'}
-    </div>`).join('');
-  $('list').querySelectorAll('.go:not([disabled])').forEach(b => b.onclick = () => start({eventId: b.dataset.id}));
+  $('count').textContent = items.length ? T.bookings(items.length) : '';
+  const html = items.map(e => `
+    <div class="ev ${e.current || e.joinable ? 'now' : ''} ${e.past ? 'past' : ''}">
+      <div class="time">${hm(e.start)}<br><span>${hm(e.end)}</span></div>
+      <div><div class="t ell">${esc(eventTitle(e))}</div><div class="o ell">${esc([e.organizer, e.hasMeet ? null : T.noLink].filter(Boolean).join(' · '))}</div></div>
+      ${e.joinable ? `<button type="button" class="tb pri" data-id="${esc(e.id)}">${T.start}</button>`
+        : e.past || !e.hasMeet ? '<span></span>' : `<span class="later">${T.from(hm(e.start))}</span>`}
+    </div>`).join('') || (loaded ? `<div class="empty">${T.noMeetings}</div>` : '');
+  if (html !== listHtml) $('list').innerHTML = listHtml = html; // no re-render under a finger
 }
+$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) start({ eventId: b.dataset.id }); };
 
 async function start(body){
-  try { await api('/api/meeting/start', body); closeOv('ovCode'); refreshStatus(); }
-  catch (e) { $('errMsg').textContent = e.message; $('ovError').classList.add('show'); }
+  try { await api('/api/meeting/start', body); show('ovCode', false); }
+  catch (e) { fail(e.status === 401 ? T.noAccess : e.status ? e.message : T.offline); }
+  refreshStatus();
 }
-async function endMeeting(){ await api('/api/meeting/end', {}).catch(()=>{}); refreshStatus(); }
-async function toggleMic(){ const r = await api('/api/meeting/mic/toggle', {}); status.micMuted = r.muted; refreshStatus(); }
-
-// Code-Eingabe: Meet-Codes sind xxx-xxxx-xxx (nur Buchstaben)
-let code = '';
-const keys = 'qwertzuiopasdfghjklyxcvbnm'.split('');
-$('kbd').innerHTML = keys.map(k => `<button data-k="${k}">${k.toUpperCase()}</button>`).join('') +
-  `<button data-k="back" style="grid-column:span 2">⌫</button><button data-k="clear" style="grid-column:span 2">Leeren</button>`;
-$('kbd').onclick = e => {
-  const k = e.target.dataset.k; if (!k) return;
-  if (k === 'back') code = code.slice(0,-1); else if (k === 'clear') code = ''; else if (code.length < 10) code += k;
-  renderCode();
+const act = (id, path, body) => $(id).onclick = async () => {
+  $(id).disabled = true;
+  try { await api(path, typeof body === 'function' ? body() : {}); } catch (e) { fail(e.status ? e.message : T.offline); }
+  $(id).disabled = false;
+  refreshStatus();
 };
+act('end', '/api/meeting/end'); act('cancelStart', '/api/meeting/end'); act('mic', '/api/meeting/mic/toggle');
+act('quieter', '/api/meeting/volume', () => ({ percent: Math.max(0, status.volume - 10) }));
+act('louder', '/api/meeting/volume', () => ({ percent: Math.min(100, status.volume + 10) }));
+$('errOk').onclick = () => show('ovError', false);
+
+// Meet codes are xxx-xxxx-xxx, letters only
+let code = '';
+function renderKeys(){
+  const rows = lang === 'de' ? ['qwertzuiop', 'asdfghjkl', 'yxcvbnm'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const key = k => `<button type="button" data-k="${k}">${k.toUpperCase()}</button>`;
+  $('kbd').innerHTML = [...rows[0]].map(key).join('') + [...rows[1]].map(key).join('') +
+    `<button type="button" data-k="back" aria-label="${T.backspace}">⌫</button>` + [...rows[2]].map(key).join('') +
+    `<button type="button" data-k="clear" style="grid-column:span 3">${T.clear}</button>`;
+}
 function renderCode(){
-  const c = code.padEnd(10, '·');
-  $('codeVal').textContent = `${c.slice(0,3)}-${c.slice(3,7)}-${c.slice(7)}`;
+  const c = [...code.padEnd(10, '·')].map(x => x === '·' ? '<i>·</i>' : x).map((x, i) => (i === 3 || i === 7 ? '-' : '') + x);
+  $('codeVal').innerHTML = c.join('');
   $('codeErr').textContent = '';
 }
-function openCode(){ code=''; renderCode(); $('ovCode').classList.add('show'); }
-function closeOv(id){ $(id).classList.remove('show'); if (id === 'ovError') lastError = status.error; }
-function joinCode(){
-  if (code.length !== 10) { $('codeErr').textContent = 'Der Code hat 10 Buchstaben.'; return; }
-  start({code});
-}
+$('kbd').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === 'back') code = code.slice(0, -1); else if (k === 'clear') code = ''; else if (code.length < 10) code += k;
+  renderCode();
+};
+$('openCode').onclick = () => { code = ''; renderCode(); show('ovCode', true); };
+$('codeCancel').onclick = () => show('ovCode', false);
+$('codeJoin').onclick = () => { if (code.length !== 10) $('codeErr').textContent = T.codeLength; else start({ code }); };
 
-tick(); refreshStatus(); refreshEvents(true);
-setInterval(tick, 1000); setInterval(refreshStatus, 1500); setInterval(() => refreshEvents(false), 30000);
-document.addEventListener('contextmenu', e => e.preventDefault());
+// Self-scheduling instead of setInterval, so slow responses do not pile up
+const loop = (fn, ms) => { const run = () => fn().finally(() => setTimeout(run, ms)); run(); };
+tick(); setInterval(tick, 1000);
+loop(refreshStatus, 1500);
+refreshEvents(true).finally(() => setTimeout(() => loop(() => refreshEvents(false), 30000), 30000));
 </script>
 </body>
 </html>
