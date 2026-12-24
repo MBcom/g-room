@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace MeetRoom.Infrastructure;
+namespace GRoom.Infrastructure;
 
 /// <summary>
 /// Minimaler Chrome-DevTools-Protocol-Client (ohne Playwright/Puppeteer).

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace MeetRoom.Config;
+namespace GRoom.Config;
 
 /// <summary>Participants/Presentation = Meet-Instanzen, Calendar = Touch-Bedienung am Raum-PC, Info = Türschild/Raum-Info (nur Anzeige).</summary>
 public enum ScreenRole { Participants, Presentation, Calendar, Info }

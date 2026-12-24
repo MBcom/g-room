@@ -1,6 +1,6 @@
-using MeetRoom.Config;
+using GRoom.Config;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public enum RoomState { Idle, Starting, InCall, Ending, Error }
 

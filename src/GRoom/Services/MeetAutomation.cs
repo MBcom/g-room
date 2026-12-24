@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using MeetRoom.Config;
-using MeetRoom.Infrastructure;
+using GRoom.Config;
+using GRoom.Infrastructure;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public sealed record JoinOptions(ScreenRole Role, string MeetUrl, bool Mic, bool Cam, string? CameraLabel, string Layout);
 public sealed record MeetState(bool InCall, bool MicOn, bool CamOn, bool Ended, string? Title);

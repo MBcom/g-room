@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 
-namespace MeetRoom.Infrastructure;
+namespace GRoom.Infrastructure;
 
 public sealed record LogEntry(DateTimeOffset Time, string Level, string Category, string Message);
 

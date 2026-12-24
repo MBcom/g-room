@@ -3,9 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using MeetRoom.Config;
+using GRoom.Config;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public sealed record RoomEvent(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? MeetUrl, string? Organizer, bool Private);
 

@@ -1,10 +1,10 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using MeetRoom.Config;
-using MeetRoom.Infrastructure;
+using GRoom.Config;
+using GRoom.Infrastructure;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public sealed record BrowserStatus(ScreenRole Role, string State, int? Pid, int Restarts, bool LoginMode);
 

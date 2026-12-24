@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace MeetRoom.Infrastructure;
+namespace GRoom.Infrastructure;
 
 public static class ProcessRunner
 {

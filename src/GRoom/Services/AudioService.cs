@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
-using MeetRoom.Config;
-using MeetRoom.Infrastructure;
+using GRoom.Config;
+using GRoom.Infrastructure;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public sealed record AudioDevice(string Name, string Description);
 

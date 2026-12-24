@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
-using MeetRoom.Config;
-using MeetRoom.Infrastructure;
+using GRoom.Config;
+using GRoom.Infrastructure;
 
-namespace MeetRoom.Services;
+namespace GRoom.Services;
 
 public sealed record PipelineStatus(string Id, string Name, string State, string Device, int Restarts, string? LastError, DateTimeOffset? Since);
 

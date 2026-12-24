@@ -4,9 +4,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using MeetRoom.Config;
-using MeetRoom.Infrastructure;
-using MeetRoom.Services;
+using GRoom.Config;
+using GRoom.Infrastructure;
+using GRoom.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var section = builder.Configuration.GetSection("MeetRoom");
