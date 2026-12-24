@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>GRoom</RootNamespace>
+    <AssemblyName>GRoom</AssemblyName>
+    <Product>G-Room</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="GRoom.Tests" />
+    <!-- Assets and wwwroot are resolved relative to AppContext.BaseDirectory, so they must be in the build output too -->
+    <None Update="Assets\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Update="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

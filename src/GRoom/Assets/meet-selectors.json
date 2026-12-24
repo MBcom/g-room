@@ -1,0 +1,26 @@
+{
+  "_info": "Regex lists (case-insensitive) matched against aria-label / data-tooltip / text. Meet is loaded with ?hl=<MeetLanguage>, so the labels are stable. Adjust here after Google UI changes (admin portal > Meet selectors), no rebuild needed. Order = priority.",
+  "join": [
+    "^(Jetzt teilnehmen|Join now)$",
+    "^(Teilnahme anfragen|Beitritt anfragen|Ask to join)$",
+    "^(Auch hier teilnehmen|Hier ebenfalls teilnehmen|Join here too)$"
+  ],
+  "leave": ["^(Anruf verlassen|Anruf beenden|Leave call)"],
+  "micTurnOff": ["^(Mikrofon deaktivieren|Mikrofon ausschalten|Turn off microphone)"],
+  "micTurnOn": ["^(Mikrofon aktivieren|Mikrofon einschalten|Turn on microphone)"],
+  "camTurnOff": ["^(Kamera deaktivieren|Kamera ausschalten|Turn off camera)"],
+  "camTurnOn": ["^(Kamera aktivieren|Kamera einschalten|Turn on camera)"],
+  "dismiss": ["^(Verstanden|Ok|Alles klar|Got it|Dismiss)$", "^(Ohne Mikrofon und Kamera fortfahren|Continue without microphone and camera)$"],
+  "moreOptions": ["^(Weitere Optionen|More options)"],
+  "changeLayout": ["^(Layout ändern|Layout anpassen|Change layout|Adjust view)"],
+  "closeDialog": ["^(Schließen|Close)$"],
+  "layouts": {
+    "Auto": ["^(Automatisch|Auto)"],
+    "Tiled": ["^(Kacheln|Kachelansicht|Tiled)"],
+    "Spotlight": ["^(Spotlight|Im Fokus)"],
+    "Sidebar": ["^(Seitenleiste|Sidebar)"]
+  },
+  "waitingText": ["Sie werden in Kürze|Bitte warten Sie, bis|Asking to be let in|Please wait until a meeting host"],
+  "deniedText": ["Sie können an diesem Videoanruf nicht teilnehmen|Ihre Anfrage wurde abgelehnt|You can.t join this video call|Someone in the call denied"],
+  "endedText": ["Sie haben die Videokonferenz verlassen|Der Anruf wurde beendet|You left the meeting|The call has ended|You've been removed"]
+}

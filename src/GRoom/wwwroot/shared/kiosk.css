@@ -1,0 +1,12 @@
+/* Base for the full-screen pages. Each page sets the html font size so that 1rem = 10px at its design size;
+   everything else is in rem and scales with the actual display. */
+@import url(fonts.css);
+:root{--bg:#0F1420;--panel:#171E2D;--panel2:#253049;--text:#E9EDF5;--muted:#A3AEC2;--accent:#3D8BFD;--bad:#F87171;--ok:#4ADE80;--danger:#DC2626}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,sans-serif;font-size:1.6rem;background:var(--bg);color:var(--text);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.dot{display:inline-block;width:1rem;height:1rem;border-radius:50%;background:currentColor;flex-shrink:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
