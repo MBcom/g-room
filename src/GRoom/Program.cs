@@ -121,7 +121,7 @@ app.MapGet("/api/room/present", async (GoogleCalendarService cal, RoomOrchestrat
     if (cfg.Info.ShowMeetCode)
     {
         var now = DateTimeOffset.Now;
-        if (o.Current is { } active) (code, title) = (MeetAutomation.CodeOf(active.Url), active.Title);
+        if (o.Current is { } active) { if (!active.Private) (code, title) = (MeetAutomation.CodeOf(active.Url), active.Title); }
         else if ((await cal.GetTodayAsync()).FirstOrDefault(e => !e.AllDay && !e.Private && RoomViews.ToTouch(e, now, cfg.Meet.StartMinutesBefore).Joinable) is { } ev)
             (code, title) = (MeetAutomation.CodeOf(ev.MeetUrl), ev.Title);
     }
@@ -137,7 +137,7 @@ app.MapPost("/api/meeting/start", async (StartRequest req, RoomOrchestrator o, G
         {
             var ev = (await cal.GetTodayAsync()).FirstOrDefault(e => e.Id == req.EventId);
             if (ev?.MeetUrl is null) return Results.BadRequest(new { error = "This meeting has no Meet link" });
-            await o.StartAsync(ev.MeetUrl, ev.Title, ev.End, leaveAfter);
+            await o.StartAsync(ev.MeetUrl, ev.Title, ev.End, leaveAfter, ev.Private);
         }
         else await o.StartAsync(req.Code, leaveAfter is null ? "Ad-hoc meeting" : "Test meeting", null, leaveAfter);
         return Results.Ok(new { state = o.State.ToString() });

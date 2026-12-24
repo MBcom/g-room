@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using GRoom.Config;
 using GRoom.Infrastructure;
+using GRoom.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -132,4 +133,29 @@ public class ApiTests(AppFixture app) : IClassFixture<AppFixture>
     [Fact]
     public async Task Invalid_meeting_code_is_a_bad_request() =>
         Assert.Equal(HttpStatusCode.BadRequest, (await app.Admin().PostAsJsonAsync("/api/meeting/start", new { code = "https://evil.example" })).StatusCode);
+
+    [Theory]
+    [InlineData(false, "abc-defg-hij")]
+    [InlineData(true, null)]
+    public async Task Code_of_a_private_meeting_is_not_displayed(bool isPrivate, string? expected)
+    {
+        // The join never finishes: this is the moment the presentation display is still idle
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IMeetAutomation>(new PendingMeet())));
+        var client = host.CreateClient();
+        client.DefaultRequestHeaders.Authorization = app.Admin().DefaultRequestHeaders.Authorization;
+        var room = host.Services.GetRequiredService<RoomOrchestrator>();
+        await room.StartAsync("abc-defg-hij", "Talk", null, null, isPrivate);
+        var res = await client.GetFromJsonAsync<JsonElement>("/api/room/present");
+        Assert.Equal(expected, res.GetProperty("code").GetString());
+        Assert.Equal(isPrivate ? null : "Talk", res.GetProperty("title").GetString());
+        await room.EndAsync();
+    }
+
+    private sealed class PendingMeet : IMeetAutomation
+    {
+        public Task JoinAsync(JoinOptions o, CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
+        public Task<MeetState> GetStateAsync(ScreenRole role, CancellationToken ct) => Task.FromResult(new MeetState(false, false, false, false, null));
+        public Task SetMicAsync(ScreenRole role, bool on, CancellationToken ct) => Task.CompletedTask;
+        public Task LeaveAsync(ScreenRole role, CancellationToken ct) => Task.CompletedTask;
+    }
 }

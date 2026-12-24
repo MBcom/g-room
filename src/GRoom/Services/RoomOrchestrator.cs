@@ -4,7 +4,7 @@ namespace GRoom.Services;
 
 public enum RoomState { Idle, Starting, InCall, Ending, Error }
 
-public sealed record ActiveMeeting(string Url, string Title, DateTimeOffset StartedAt, DateTimeOffset? ScheduledEnd, TimeSpan? LeaveAfter = null)
+public sealed record ActiveMeeting(string Url, string Title, DateTimeOffset StartedAt, DateTimeOffset? ScheduledEnd, TimeSpan? LeaveAfter = null, bool Private = false)
 {
     public DateTimeOffset? LeaveAt { get; init; }
 }
@@ -31,7 +31,7 @@ public sealed class RoomOrchestrator(ConfigStore store, IMeetAutomation meet, IL
     public bool MicMuted { get; private set; }
 
     /// <summary>Returns once the join has been kicked off; clients poll the state.</summary>
-    public async Task StartAsync(string? meetUrl, string? title, DateTimeOffset? scheduledEnd, TimeSpan? leaveAfter = null)
+    public async Task StartAsync(string? meetUrl, string? title, DateTimeOffset? scheduledEnd, TimeSpan? leaveAfter = null, bool isPrivate = false)
     {
         var url = MeetAutomation.NormalizeMeetUrl(meetUrl) ?? throw new ArgumentException("Not a valid Google Meet link or code");
         await _gate.WaitAsync();
@@ -42,7 +42,7 @@ public sealed class RoomOrchestrator(ConfigStore store, IMeetAutomation meet, IL
             LastError = null;
             MicMuted = false;
             _notInCall = 0;
-            Current = new ActiveMeeting(url, title ?? "Ad-hoc meeting", DateTimeOffset.Now, scheduledEnd, leaveAfter);
+            Current = new ActiveMeeting(url, title ?? "Ad-hoc meeting", DateTimeOffset.Now, scheduledEnd, leaveAfter, isPrivate);
             State = RoomState.Starting;
             _session = session;
             session.Join = Task.Run(() => JoinAsync(session, Current));
