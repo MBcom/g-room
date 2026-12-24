@@ -37,6 +37,7 @@ void AddHosted<T>() where T : class, IHostedService
     builder.Services.AddSingleton<T>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<T>());
 }
+builder.Services.AddSingleton<XDisplay>();
 AddHosted<AudioService>();
 AddHosted<VideoPipelineService>();
 AddHosted<ChromeManager>();
@@ -190,12 +191,12 @@ admin.MapGet("/cameras/{id}/snapshot", async (string id) =>
     return img is null ? Results.Problem("No image. Check address, port, path and credentials.") : Results.File(img, "image/jpeg");
 });
 
-admin.MapGet("/devices", async () => new
+admin.MapGet("/devices", async (XDisplay x) => new
 {
     audioSources = await AudioService.ListSourcesAsync(),
     audioSinks = await AudioService.ListSinksAsync(),
     videoDevices = DeviceProbe.VideoDevices(),
-    monitors = await DeviceProbe.MonitorsAsync(store.Current.XDisplay),
+    monitors = await DeviceProbe.MonitorsAsync(x, store.Current.XDisplay),
     chromePath = ChromeManager.ResolveChromePath(store.Current.ChromePath)
 });
 admin.MapGet("/audio/level", async () => new { peakDb = await AudioService.MeasurePeakAsync() });

@@ -81,6 +81,9 @@ function wire(){
 const enabledCams = () => cfg.cameras.filter(c => c.enabled);
 const camState = c => status?.cameras.find(s => s.id === c.id);
 const CAM_STATE = { running: ['ok', 'Running'], connecting: ['warn', 'Connecting'], fallback: ['bad', 'No signal, placeholder image'], 'device-missing': ['bad', 'Device missing'] };
+const BROWSER_STATE = { starting: ['warn', 'Starting'], running: ['ok', 'Running'], restarting: ['bad', 'Restarting'], stopped: ['', 'Stopped'], 'waiting-for-display': ['warn', 'Waiting for X display'] };
+const browserPill = b => pill(...(b.loginMode && b.state === 'running' ? ['warn', 'Sign-in window open'] : BROWSER_STATE[b.state] ?? ['', b.state]));
+const displayProblem = () => status?.browsers.find(b => b.state === 'waiting-for-display')?.message;
 const pill = (cls, text) => `<span class="pill ${cls}"><i></i>${esc(text)}</span>`;
 const sourceName = a => a.kind === 'Aes67Rtp' ? `AES67 ${a.multicastGroup}:${a.port}` : dev.audioSources.find(s => s.name === a.pulseSource)?.description ?? a.pulseSource;
 
@@ -102,7 +105,7 @@ function checks(){
   return [
     { name: 'Camera streams running', note: cams.length ? `${up} of ${cams.length}` : 'No camera set up', ok: !s ? null : cams.length > 0 && up === cams.length },
     { name: 'Audio chain ready', note: s?.audio ?? '', ok: !s ? null : s.audio.startsWith('ok') },
-    { name: 'Screens running', note: login ? 'Sign-in window is open' : `${run} of ${cfg.screens.length}`, ok: !s ? null : !login && run === cfg.screens.length && run > 0 },
+    { name: 'Screens running', note: displayProblem() ?? (login ? 'Sign-in window is open' : `${run} of ${cfg.screens.length}`), ok: !s ? null : !login && run === cfg.screens.length && run > 0 },
     { name: 'Calendar reachable', note: !s?.calendarEnabled ? 'Turned off' : s.calendarError ?? 'Connected', ok: !s ? null : s.calendarEnabled && !s.calendarError }
   ];
 }
@@ -159,6 +162,7 @@ function viewScreens(){
   const roles = [...Object.entries(ROLE), ['', 'not used']];
   const select = (cur, act, arg) => `<label class="lbl">Role<select class="in" data-change="${act}" data-arg="${arg}">${roles.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   return title('Assign screens', `Detected on the room PC: ${plural(dev.monitors.length, 'screen')}. Give each screen a job. Identify shows each screen’s number in large type for a few seconds.`) + `
+    ${displayProblem() ? `<p class="help">${pill('warn', displayProblem())} Turn on the kiosk session on the room PC with <code>sudo g-room-setup-kiosk enable</code> and reboot, or check the X display under Room type › System.</p>` : ''}
     <div class="row"><button type="button" class="btn" data-act="identify">Identify screens</button>
       <button type="button" class="btn" data-act="adopt">Use detected positions</button>
       ${Object.keys(ROLE).filter(r => !cfg.screens.some(s => s.role === r)).map(r => `<button type="button" class="btn" data-act="addScreen" data-arg="${r}">+ ${ROLE[r]}</button>`).join('')}</div>
@@ -273,7 +277,7 @@ function viewCalendar(){
     <div class="card flush">${meets.map(s => {
       const b = status?.browsers.find(x => x.role === s.role);
       return `<div class="item"><div class="g"><b>${ROLE[s.role]}</b><div class="help">Sign in once with a keyboard on this screen; the profile is kept.</div></div>
-        ${b ? b.loginMode ? pill('warn', 'Sign-in window open') : b.state === 'running' ? pill('ok', 'Kiosk running') : pill('bad', b.state) : pill('warn', 'Not running')}
+        ${b ? browserPill(b) : pill('warn', 'Not running')}
         <button type="button" class="btn" data-act="login" data-arg="${s.role}">Sign in on screen</button>
         <button type="button" class="btn" data-act="kiosk" data-arg="${s.role}">Back to kiosk</button></div>`;
     }).join('') || '<div class="item">No Meet screen assigned yet.</div>'}</div>
@@ -327,8 +331,8 @@ function liveStatus(){
       <div class="item"><b class="g">Calendar</b>${!s.calendarEnabled ? pill('', 'Turned off') : s.calendarError ? pill('bad', s.calendarError) : pill('ok', 'Connected')}</div></div>
     <div class="card flush"><table><tr><th>Camera</th><th>Device</th><th>Status</th><th>Restarts</th><th>Last message</th></tr>
       ${s.cameras.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.device)}</td><td>${pill(...(CAM_STATE[c.state] ?? ['', c.state]))}</td><td>${c.restarts}</td><td class="w help">${esc(c.lastError)}</td></tr>`).join('') || '<tr><td colspan="5">No camera in use</td></tr>'}</table></div>
-    <div class="card flush"><table><tr><th>Screen</th><th>Status</th><th>Process</th><th>Restarts</th></tr>
-      ${s.browsers.map(b => `<tr><td>${ROLE[b.role]}</td><td>${b.loginMode ? pill('warn', 'Sign-in window open') : pill(b.state === 'running' ? 'ok' : 'warn', b.state)}</td><td>${b.pid ?? '–'}</td><td>${b.restarts}</td></tr>`).join('') || '<tr><td colspan="4">No screen running</td></tr>'}</table></div></div>`;
+    <div class="card flush"><table><tr><th>Screen</th><th>Status</th><th>Process</th><th>Restarts</th><th>Last message</th></tr>
+      ${s.browsers.map(b => `<tr><td>${ROLE[b.role]}</td><td>${browserPill(b)}</td><td>${b.pid ?? '–'}</td><td>${b.restarts}</td><td class="w help">${esc(b.message)}</td></tr>`).join('') || '<tr><td colspan="5">No screen running</td></tr>'}</table></div></div>`;
 }
 async function loadLogs(){
   const l = await api('/api/admin/logs');

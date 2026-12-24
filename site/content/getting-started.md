@@ -31,7 +31,7 @@ You can skip step 6 at first. Without a calendar, meetings are started with a co
 | Cameras | `ffmpeg` reads each RTSP stream and writes it to a `v4l2loopback` device. Chrome sees a normal webcam. If a camera fails, a placeholder image keeps the device alive until the camera is back. |
 | Camera assignment | A small script in each Meet window only lets it see the camera you assigned. |
 | Audio | PipeWire mixes all inputs into one room microphone, with optional echo cancellation. |
-| Browsers | Up to three Chrome processes, each with its own profile and monitor. A watchdog restarts them if they crash. |
+| Browsers | Up to three Chrome processes, each with its own profile and monitor. They start once the X display is available. A watchdog restarts them if they crash, with growing pauses if it happens repeatedly. |
 | Meet control | The controller connects to Chrome over the DevTools protocol (CDP). It handles dialogs, microphone and camera, joining, layout and leaving. |
 | Selectors | The button labels it looks for are text patterns you can edit. See [Meet selectors](meet-selectors.md). |
 | Calendar | Google Calendar API with read-only access. |

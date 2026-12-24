@@ -5,23 +5,34 @@ using GRoom.Infrastructure;
 
 namespace GRoom.Services;
 
-public sealed record BrowserStatus(ScreenRole Role, string State, int? Pid, int Restarts, bool LoginMode);
+/// <param name="State">starting, waiting-for-display, running, restarting or stopped</param>
+/// <param name="Message">Why the browser is not running, or null</param>
+public sealed record BrowserStatus(ScreenRole Role, string State, int? Pid, int Restarts, bool LoginMode, string? Message = null);
 
 /// <summary>
 /// Runs one Chrome instance per screen (own profile, own debug port, kiosk window on that monitor)
 /// and keeps it alive. Everything else happens through CDP.
 /// </summary>
-public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log, AppEnvironment environment) : BackgroundService
+public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log, AppEnvironment environment, XDisplay xDisplay) : BackgroundService
 {
+    private const string WaitingForDisplay = "waiting-for-display";
+    /// <summary>After running this long, a crash counts as a new problem and not as a repetition.</summary>
+    private static readonly TimeSpan StableAfter = TimeSpan.FromMinutes(1);
+
+    // Replaced in tests
+    internal Func<TimeSpan, CancellationToken, Task> Delay { get; init; } = Task.Delay;
+
     private sealed class Slot
     {
         public required ScreenConfig Screen;
         public CancellationTokenSource Cts = new();
         public Task? Loop;
-        public Process? Proc;
+        public int? Pid;
         public int Restarts;
         public bool LoginMode;
-        public string State = "starting";
+        /// <summary>State and message change together, so they are one reference.</summary>
+        public volatile Tuple<string, string?> Current = Tuple.Create("starting", (string?)null);
+        public void Set(string state, string? message = null) => Current = Tuple.Create(state, message);
         public CdpClient? Cdp;
         public readonly SemaphoreSlim CdpLock = new(1, 1);
     }
@@ -51,7 +62,11 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
     };
 
     public IReadOnlyCollection<BrowserStatus> Status =>
-        _slots.Values.Select(s => new BrowserStatus(s.Screen.Role, s.State, s.Proc is { HasExited: false } ? s.Proc.Id : null, s.Restarts, s.LoginMode)).ToList();
+        _slots.Values.Select(s =>
+        {
+            var (state, message) = s.Current;
+            return new BrowserStatus(s.Screen.Role, state, state == "running" ? s.Pid : null, s.Restarts, s.LoginMode, message);
+        }).ToList();
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -111,34 +126,51 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
         var profile = Path.Combine(ProfileRoot, s.Screen.Role.ToString().ToLowerInvariant());
         Directory.CreateDirectory(profile);
 
+        var backoff = new Backoff(TimeSpan.FromSeconds(2), TimeSpan.FromMinutes(5));
         while (!ct.IsCancellationRequested)
         {
+            string display;
+            try
+            {
+                display = await xDisplay.WaitAsync(cfg.XDisplay, () =>
+                {
+                    s.Set(WaitingForDisplay, $"waiting for X display {XDisplay.NameOf(cfg.XDisplay)}");
+                    backoff.Reset(); // earlier crashes were probably caused by the missing display
+                }, ct);
+            }
+            catch (OperationCanceledException) { break; }
+
             SanitizeProfile(profile);
             var psi = new ProcessStartInfo(ResolveChromePath(cfg.ChromePath));
-            psi.Environment["DISPLAY"] = cfg.XDisplay;
+            psi.Environment["DISPLAY"] = display;
             foreach (var a in BuildArgs(s, cfg, profile)) psi.ArgumentList.Add(a);
 
-            var started = DateTime.UtcNow;
-            s.State = "running";
+            var running = Stopwatch.StartNew();
+            string problem;
+            s.Pid = null;
+            s.Set("running");
             log.LogInformation("Starting Chrome for {Role} (port {Port}{Login})", s.Screen.Role, s.Screen.DebugPort, s.LoginMode ? ", sign-in mode" : "");
             try
             {
-                var code = await ProcessRunner.RunAsync(psi, l => { if (l.Contains("ERROR")) log.LogDebug("[chrome {R}] {L}", s.Screen.Role, l); }, ct, p => s.Proc = p);
+                var code = await ProcessRunner.RunAsync(psi, l => { if (l.Contains("ERROR")) log.LogDebug("[chrome {R}] {L}", s.Screen.Role, l); }, ct, p => s.Pid = p.Id);
                 if (ct.IsCancellationRequested) break;
-                log.LogWarning("Chrome {Role} exited (code {Code}), restarting", s.Screen.Role, code);
+                problem = $"Chrome exited with code {code}";
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                log.LogError(ex, "Chrome {Role} could not be started", s.Screen.Role);
+                problem = $"Chrome could not be started: {ex.Message}";
             }
 
-            s.State = "restarting";
+            if (running.Elapsed >= StableAfter) backoff.Reset();
+            var wait = backoff.Next();
+            problem += $", next start in {wait.TotalSeconds:0} s";
+            log.LogWarning("[{Role}] {Problem}", s.Screen.Role, problem);
             s.Restarts++;
+            s.Set("restarting", problem);
             if (s.Cdp != null) { await s.Cdp.DisposeAsync(); s.Cdp = null; }
-            var wait = (DateTime.UtcNow - started).TotalSeconds < 10 ? 5000 : 1000;
-            try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { }
+            try { await Delay(wait, ct); } catch (OperationCanceledException) { }
         }
-        s.State = "stopped";
+        s.Set("stopped");
     }
 
     private IEnumerable<string> BuildArgs(Slot s, RoomConfig cfg, string profile)
@@ -216,6 +248,8 @@ public sealed class ChromeManager(ConfigStore store, ILogger<ChromeManager> log,
             var deadline = DateTime.UtcNow.AddSeconds(20);
             while (true)
             {
+                // Without a display no browser will come up in time; say so instead of running into the timeout
+                if (s.Current is (WaitingForDisplay, var message)) throw new InvalidOperationException($"Screen {role} is {message}");
                 try
                 {
                     s.Cdp = await CdpClient.ConnectToPageAsync(s.Screen.DebugPort, ct);

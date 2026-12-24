@@ -92,7 +92,8 @@ The command fails if one of the conditions is not met, so it can serve as a chec
 | Field | Watch for |
 |---|---|
 | `state` | `Error` after a failed start. The reason is in `error` |
-| `audio` | Starts with `ok` when the audio chain is up |
+| `audio` | Starts with `ok` when the audio chain is complete. `warning` names what is missing |
+| `browsers[].state` | `waiting-for-display` means there is no X server, usually because the kiosk session is not running. `message` has the details |
 | `cameras[].restarts` | A number that keeps growing means an unstable camera or network |
 | `browsers[].restarts` | The same for the Chrome windows |
 | `calendarError` | `null` when the last request worked |

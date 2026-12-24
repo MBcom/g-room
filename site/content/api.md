@@ -32,7 +32,7 @@ The state of the room and its parts. Shortened example:
   "error": null,
   "micMuted": false,
   "cameras": [{ "id": "cam1", "name": "Front", "state": "…", "device": "/dev/video10", "restarts": 0, "lastError": null, "since": "…" }],
-  "browsers": [{ "role": "Participants", "state": "running", "pid": 1234, "restarts": 0, "loginMode": false }],
+  "browsers": [{ "role": "Participants", "state": "running", "pid": 1234, "restarts": 0, "loginMode": false, "message": null }],
   "audio": "ok …",
   "calendarError": null,
   "now": "…"
@@ -40,6 +40,10 @@ The state of the room and its parts. Shortened example:
 ```
 
 `state` is one of `Idle`, `Starting`, `InCall`, `Ending`, `Error`. The state of a camera is a text for display, so do not build logic on it.
+
+The state of a browser is `starting`, `waiting-for-display`, `running`, `restarting` or `stopped`. `message` says why it is not running, for example `waiting for X display :0`.
+
+`audio` starts with `ok`, `warning` (works, but something is missing), `waiting` (PipeWire is not running yet), `error` or, right after the start, `init`.
 
 ### GET /api/calendar/today
 
