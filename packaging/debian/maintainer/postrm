@@ -1,0 +1,25 @@
+#!/bin/sh
+set -e
+
+KIOSK_USER=g-room
+
+case "$1" in
+    purge)
+        # Configuration, camera credentials, Google service account and Chrome profiles.
+        rm -f /etc/g-room/g-room.env /etc/g-room/g-room.env.new
+        rmdir --ignore-fail-on-non-empty /etc/g-room 2>/dev/null || true
+        rm -rf /var/lib/g-room
+        if getent passwd "$KIOSK_USER" >/dev/null && command -v userdel >/dev/null; then
+            # -f: a crash handler may still run as this user (apport on Ubuntu).
+            userdel -f "$KIOSK_USER" >/dev/null 2>&1 || true
+        fi
+        ;;
+    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0

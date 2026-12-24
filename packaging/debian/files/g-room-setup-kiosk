@@ -1,0 +1,79 @@
+#!/bin/sh
+# Turns the automatic kiosk login on tty1 on or off.
+set -e
+
+KIOSK_USER=g-room
+DROPIN_DIR=/etc/systemd/system/getty@tty1.service.d
+DROPIN=$DROPIN_DIR/g-room-autologin.conf
+
+usage() {
+    cat <<EOF
+Usage: g-room-setup-kiosk enable|disable|status
+
+  enable    Log in user $KIOSK_USER on tty1 at boot and start the kiosk X session
+            (/etc/g-room/xinitrc). Takes effect after a reboot.
+  disable   Restore the normal login prompt on tty1.
+  status    Show whether the kiosk login is enabled.
+EOF
+}
+
+require_root() {
+    [ "$(id -u)" -eq 0 ] || { echo "g-room-setup-kiosk: must be run as root" >&2; exit 1; }
+}
+
+reload_systemd() {
+    if [ -d /run/systemd/system ]; then systemctl daemon-reload; fi
+}
+
+enable_kiosk() {
+    home=$(getent passwd "$KIOSK_USER" | cut -d: -f6)
+    [ -d "$home" ] || { echo "g-room-setup-kiosk: user $KIOSK_USER has no home directory" >&2; exit 1; }
+
+    # Written as the kiosk user, because it controls this directory.
+    # The single quotes are intended: $DISPLAY is evaluated at login.
+    # shellcheck disable=SC2016
+    runuser -u "$KIOSK_USER" -- sh -c '
+        profile=$1/.bash_profile
+        grep -qs "g-room kiosk" "$profile" || cat >> "$profile" <<"EOF"
+# g-room kiosk: start the X session after the automatic login on tty1
+if [ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && [ -x /etc/g-room/xinitrc ]; then
+    exec startx /etc/g-room/xinitrc
+fi
+EOF
+    ' sh "$home"
+
+    mkdir -p "$DROPIN_DIR"
+    # RestartSec keeps a failing X server from hitting the start limit of the getty.
+    cat > "$DROPIN" <<EOF
+# Created by g-room-setup-kiosk; remove with "g-room-setup-kiosk disable".
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $KIOSK_USER --noclear %I \$TERM
+RestartSec=3
+EOF
+    chmod 644 "$DROPIN"
+    reload_systemd
+
+    if [ -e /etc/systemd/system/display-manager.service ]; then
+        echo "Warning: a display manager is installed and may occupy the screens." >&2
+        echo "         Turn it off with: systemctl set-default multi-user.target" >&2
+    fi
+    echo "Kiosk login enabled. Reboot to start the kiosk session."
+}
+
+disable_kiosk() {
+    if [ -e "$DROPIN" ]; then
+        rm -f "$DROPIN"
+        rmdir --ignore-fail-on-non-empty "$DROPIN_DIR"
+        reload_systemd
+    fi
+    echo "Kiosk login disabled."
+}
+
+case "${1:-}" in
+    enable) require_root; enable_kiosk ;;
+    disable) require_root; disable_kiosk ;;
+    status) if [ -e "$DROPIN" ]; then echo enabled; else echo disabled; exit 1; fi ;;
+    -h|--help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

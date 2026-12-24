@@ -1,0 +1,21 @@
+Package: g-room
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: G-Room contributors <27956078+MBcom@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: video
+Priority: optional
+Homepage: https://github.com/MBcom/g-room
+Depends: adduser, ca-certificates, dbus-user-session, ffmpeg, libc6 (>= 2.35), libgcc-s1, libpam-systemd, libspa-0.2-modules, libssl3t64 | libssl3, libstdc++6, openbox, pipewire, pipewire-pulse, pulseaudio-utils, tzdata, unclutter-xfixes | unclutter, v4l-utils, v4l2loopback-dkms | v4l2loopback-modules, wireplumber, x11-xserver-utils, xinit, xserver-xorg
+Recommends: fonts-noto-color-emoji, google-chrome-stable | chromium, linux-headers-amd64 | linux-headers-arm64 | linux-headers-generic, rtkit
+Suggests: fonts-inter
+Description: self-hosted Google Meet room controller
+ G-Room turns a PC with up to three monitors into a meeting room system for
+ Google Meet. It drives Chrome kiosk windows for participants, presentation
+ and a touch calendar, feeds RTSP cameras into virtual webcams, mixes room
+ audio with PipeWire and offers a web admin portal on port 5080.
+ .
+ Google Chrome is not part of Debian or Ubuntu and has to be installed
+ separately; Chromium is used if Chrome is missing.
+ .
+ The .NET runtime is bundled.

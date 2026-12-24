@@ -1,0 +1,21 @@
+[Unit]
+Description=G-Room controller (Google Meet room system)
+Documentation=https://github.com/MBcom/g-room
+# Shipped enabled for all user managers, but only ever runs for the kiosk user.
+ConditionUser=g-room
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire-pulse.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/g-room/g-room.env
+ExecStart=/usr/bin/g-room
+Restart=always
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=15
+UMask=0077
+
+[Install]
+WantedBy=default.target

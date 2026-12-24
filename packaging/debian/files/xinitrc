@@ -1,0 +1,28 @@
+#!/bin/sh
+# G-Room kiosk X session, started on tty1 after "g-room-setup-kiosk enable".
+# This is a configuration file: local changes survive package upgrades.
+
+# No screen saver, no power saving.
+xset s off
+xset s noblank
+xset -dpms
+
+# Pin the monitor order here if needed (list outputs with "xrandr"), for example:
+# xrandr --output HDMI-1 --mode 1920x1080 --pos 0x0 \
+#        --output HDMI-2 --mode 1920x1080 --pos 1920x0 \
+#        --output DP-1   --mode 1920x1080 --pos 3840x0
+
+# Hide the pointer when idle or on touch input.
+if command -v unclutter-xfixes >/dev/null; then
+    unclutter-xfixes --hide-on-touch &
+elif command -v unclutter >/dev/null; then
+    unclutter -idle 1 -root &
+fi
+
+# Minimal window manager, needed to place the kiosk windows on their monitors.
+openbox &
+wm=$!
+
+systemctl --user import-environment DISPLAY XAUTHORITY
+systemctl --user restart g-room.service
+wait "$wm"

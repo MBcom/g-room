@@ -1,0 +1,98 @@
+#!/bin/sh
+set -e
+
+KIOSK_USER=g-room
+DATA_DIR=/var/lib/g-room
+ENV_FILE=/etc/g-room/g-room.env
+
+create_user() {
+    if ! getent passwd "$KIOSK_USER" >/dev/null; then
+        # A login shell is needed for the kiosk session; the password stays locked.
+        adduser --quiet --system --group --home "$DATA_DIR" --no-create-home \
+            --shell /bin/bash --gecos "G-Room kiosk" "$KIOSK_USER"
+        for group in video audio render input; do
+            if getent group "$group" >/dev/null; then
+                adduser --quiet "$KIOSK_USER" "$group"
+            fi
+        done
+    fi
+    if [ ! -d "$DATA_DIR" ]; then
+        install -d -o "$KIOSK_USER" -g "$KIOSK_USER" -m 0700 "$DATA_DIR"
+    fi
+}
+
+create_env_file() {
+    if [ -e "$ENV_FILE" ]; then return 0; fi
+    password=$(head -c 24 /dev/urandom | base64 | tr -d '/+=\n')
+    (
+        umask 077
+        cat > "$ENV_FILE.new" <<EOF
+# G-Room settings, read by the systemd user unit g-room.service.
+# Apply changes with:
+#   systemctl --user -M g-room@ restart g-room
+
+# Password of the user "admin" for http://<host>:5080/admin/
+GROOM_ADMIN_PASSWORD=$password
+GROOM_DATA=$DATA_DIR
+ASPNETCORE_URLS=http://0.0.0.0:5080
+EOF
+    )
+    # The unit is started by the user manager of g-room, which has to read this file.
+    chown "$KIOSK_USER:$KIOSK_USER" "$ENV_FILE.new"
+    mv "$ENV_FILE.new" "$ENV_FILE"
+    cat <<EOF
+
+  G-Room admin portal:  http://<this host>:5080/admin/
+  User:                 admin
+  Password:             $password
+
+  The password is stored in $ENV_FILE and is not shown again.
+  Run "g-room-setup-kiosk enable" and reboot to start the kiosk screens.
+
+EOF
+}
+
+load_module() {
+    # Options in /etc/modprobe.d only apply when the module is loaded.
+    if ! modprobe v4l2loopback 2>/dev/null; then
+        cat >&2 <<EOF
+g-room: the kernel module v4l2loopback could not be loaded, cameras will not work yet.
+g-room: install the headers for kernel $(uname -r), or enrol the DKMS key if
+g-room: Secure Boot is on. See https://github.com/MBcom/g-room/blob/main/docs/install.md
+EOF
+    elif [ ! -e /dev/video10 ]; then
+        echo "g-room: v4l2loopback was already loaded with other options; reboot to apply them." >&2
+    fi
+}
+
+start_service() {
+    uid=$(id -u "$KIOSK_USER")
+    loginctl enable-linger "$KIOSK_USER" || return 1
+    systemctl daemon-reload || return 1
+    systemctl start "user@$uid.service" || return 1
+    runuser -u "$KIOSK_USER" -- env XDG_RUNTIME_DIR="/run/user/$uid" \
+        sh -c 'systemctl --user daemon-reload && systemctl --user restart g-room.service'
+}
+
+case "$1" in
+    configure)
+        create_user
+        create_env_file
+        if [ -d /run/systemd/system ]; then
+            load_module
+            start_service || echo "g-room: the service could not be started; it will start at the next boot." >&2
+        else
+            # Image build or container: same effect as "loginctl enable-linger" at the next boot.
+            mkdir -p /var/lib/systemd/linger
+            touch "/var/lib/systemd/linger/$KIOSK_USER"
+        fi
+        ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+exit 0
