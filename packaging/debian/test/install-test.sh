@@ -66,12 +66,18 @@ esac
 apt-get install -y -qq --no-install-recommends curl "$headers" >"$WORK/apt.log" 2>&1 ||
   { tail -30 "$WORK/apt.log"; fail "prerequisites"; }
 
+if [[ $SYSTEMD && $headers == *-azure ]]; then
+  # CI runners ship a reduced kernel without the video core module.
+  apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
+fi
+
 step "Install"
 apt-get install -y --no-install-recommends "$DEB" >"$WORK/apt.log" 2>&1 ||
   { tail -60 "$WORK/apt.log"; cat /var/lib/dkms/v4l2loopback/*/build/make.log 2>/dev/null | tail -40; fail "apt install"; }
+grep '^g-room:' "$WORK/apt.log" || true
 grep -A8 "G-Room admin portal" "$WORK/apt.log" | sed 's/\(Password: *\).*/\1(hidden)/'
 is "package state" "$(dpkg-query -W -f '${Status}' g-room)" "install ok installed"
-is "password printed on install" "$(sed -n 's/^  Password: *//p' "$WORK/apt.log")" "$(password)"
+is "password printed on install" "$(tr -d '\r' <"$WORK/apt.log" | sed -n 's/^  Password: *//p')" "$(password)"
 [[ $(password | wc -c) -gt 24 ]] || fail "password too short"
 is "env file mode" "$(stat -c '%a %U:%G' $ENV_FILE)" "600 g-room:g-room"
 is "data dir mode" "$(stat -c '%a %U:%G' /var/lib/g-room)" "700 g-room:g-room"
@@ -86,17 +92,22 @@ dkms status
 check "v4l2loopback built by DKMS" grep -q '^v4l2loopback.*installed' <(dkms status)
 refute "wrapper refuses to run without password" env -u GROOM_ADMIN_PASSWORD g-room
 if missing="$(find /usr/lib/g-room -name '*.so' -exec ldd {} + | grep 'not found')"; then fail "missing libraries: $missing"; fi
-check "systemd unit is valid" systemd-analyze --user verify /usr/lib/systemd/user/g-room.service
+check "systemd unit is valid" env XDG_RUNTIME_DIR="$WORK" systemd-analyze --user verify /usr/lib/systemd/user/g-room.service
 
 step "Run"
+if [[ -f /usr/lib/g-room/MeetRoom.dll ]]; then
+  # The prototype under sketch/ still uses the old variable names.
+  printf 'MEETROOM_ADMIN_PASSWORD=%s\nMEETROOM_DATA=/var/lib/g-room\n' "$(password)" >>"$ENV_FILE"
+  [[ -z $SYSTEMD ]] || user_systemctl restart g-room.service
+fi
 if [[ $SYSTEMD ]]; then
   check "user service active" user_systemctl is-active g-room.service
-  modprobe v4l2loopback && check "virtual cameras" test -e /dev/video10 -a -e /dev/video11
+  modprobe v4l2loopback || fail "modprobe v4l2loopback"
+  check "virtual camera 1" test -e /dev/video10
+  check "virtual camera 2" test -e /dev/video11
   is "camera label" "$(cat /sys/class/video4linux/video10/name)" "G-Room Cam 1"
 else
   set -a; . "$ENV_FILE"; set +a
-  # MEETROOM_*: names used by the prototype under sketch/.
-  export MEETROOM_ADMIN_PASSWORD="$GROOM_ADMIN_PASSWORD" MEETROOM_DATA="$GROOM_DATA"
   setsid runuser -u g-room -- g-room >"$WORK/app.log" 2>&1 &
   app=$!
 fi
