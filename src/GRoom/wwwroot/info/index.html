@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>G-Room door sign</title>
+<link rel="stylesheet" href="/shared/kiosk.css">
+<style>
+  /* Portrait (tablet next to the door) is the reference; landscape puts both parts side by side */
+  html{font-size:min(calc(100vw/72),calc(100vh/128))}
+  body{display:flex;flex-direction:column;height:100vh}
+  .top{--sbg:#3A1A22;--card:#24121A;--fg:#FF8A8A;--sub:#D9B8BF;padding:5.6rem 4.8rem 4.4rem;display:flex;flex-direction:column;gap:2.8rem;background:var(--sbg);transition:background .4s;min-width:0}
+  .top.free{--sbg:#11332A;--card:#0C221C;--fg:#6EE7B7;--sub:#A9D3C2}
+  .top.soon{--sbg:#3A2A10;--card:#241A0A;--fg:#FFC66B;--sub:#DCC9A3}
+  .line{display:flex;justify-content:space-between;align-items:baseline;gap:2rem}
+  .room{font-size:3.4rem;font-weight:700}
+  .clock{font-size:2.2rem;color:var(--sub);font-variant-numeric:tabular-nums}
+  .state{font-size:12rem;font-weight:800;letter-spacing:-.4rem;line-height:.95;color:var(--fg)}
+  .long .state{font-size:8.6rem}
+  .until{font-size:3.4rem;font-weight:500;margin-top:1rem}
+  .now{background:var(--card);border-radius:1.8rem;padding:2.2rem 2.4rem;display:flex;flex-direction:column;gap:.6rem;min-width:0}
+  .now .l{font-size:1.4rem;font-weight:700;letter-spacing:.15rem;text-transform:uppercase;color:var(--sub)}
+  .now .t{font-size:2.8rem;font-weight:600}
+  .now .m{font-size:1.8rem;color:var(--sub)}
+  .call{display:inline-flex;align-items:center;gap:1rem;font-size:1.8rem;font-weight:600}
+  .call .dot{width:1.2rem;height:1.2rem;background:var(--fg)}
+  .agenda{padding:4rem 4.8rem;display:flex;flex-direction:column;gap:2.8rem;flex:1;min-height:0;min-width:0;overflow:hidden}
+  .day{display:flex;flex-direction:column;gap:1rem}
+  .day h2{margin-bottom:.4rem;font-size:1.6rem;font-weight:700;letter-spacing:.15rem;text-transform:uppercase;color:var(--muted)}
+  .ev{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:2rem;padding:1.6rem 2rem;border-radius:1.4rem;background:var(--panel)}
+  .ev.now-ev{background:#2A1D2B}
+  .ev.past{opacity:.62}
+  .ev .tm,.ev .t{font-size:2rem;font-weight:600;font-variant-numeric:tabular-nums}
+  .ev .o{font-size:1.6rem;color:var(--muted);margin-top:.2rem}
+  .empty{font-size:1.8rem;color:var(--muted)}
+  .err{position:fixed;bottom:0;left:0;right:0;padding:1.2rem;text-align:center;font-size:1.5rem;color:#FFC66B;background:#0F1420}
+  @media (orientation:landscape){
+    html{font-size:min(calc(100vw/128),calc(100vh/76))}
+    body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+    .top .big{margin-top:auto}
+  }
+</style>
+</head>
+<body>
+  <section class="top free" id="top">
+    <div class="line"><div class="room ell" id="room">&nbsp;</div><div class="clock" id="clock"></div></div>
+    <div class="big"><div class="state" id="state">&nbsp;</div><div class="until" id="until">&nbsp;</div></div>
+    <div class="now" id="now" hidden><span class="l" id="nowL"></span><span class="t ell" id="nowT"></span><span class="m ell" id="nowM"></span></div>
+    <span class="call" id="call" hidden><span class="dot"></span><span data-t="videoCall">Video call in progress</span></span>
+  </section>
+  <section class="agenda" id="agenda"></section>
+  <div class="err" id="err" role="status" hidden></div>
+<script src="/shared/kiosk.js"></script>
+<script>
+const note = t => { $('err').hidden = !t; $('err').textContent = t ?? ''; };
+const tick = () => { $('clock').textContent = hm(new Date()); };
+const dayLabel = (iso, i) => i === 0 ? T.today : i === 1 ? T.tomorrow : longDate(iso + 'T12:00:00');
+
+async function load(){
+  let d;
+  try { d = await api('/api/room/info'); } catch (e) { note(problemText(e)); return; }
+  setLang(d.lang);
+  $('room').textContent = d.room;
+  $('state').textContent = T[d.status];
+  $('top').className = `top ${d.status}${T[d.status].length > 7 ? ' long' : ''}`;
+  $('until').textContent = d.status === 'busy' ? (d.busyUntil ? T.until(hm(d.busyUntil)) : '') : d.freeUntil ? T.until(hm(d.freeUntil)) : T.restOfDay;
+  const e = d.current ?? d.next;
+  $('now').hidden = !e;
+  if (e){
+    $('nowL').textContent = d.current ? T.now : T.next;
+    $('nowT').textContent = eventTitle(e);
+    const other = new Date(e.start).toDateString() !== new Date().toDateString() ? longDate(e.start) + ', ' : '';
+    $('nowM').textContent = `${other}${hm(e.start)}–${hm(e.end)}${e.organizer ? ' · ' + e.organizer : ''}`;
+  }
+  $('call').hidden = !d.inCall;
+  $('agenda').innerHTML = d.days.map((day, i) => `
+    <div class="day"><h2>${esc(dayLabel(day.date, i))}</h2>${day.events.map(e => `
+      <div class="ev ${e.current ? 'now-ev' : ''} ${e.past ? 'past' : ''}"><div class="tm">${hm(e.start)}</div>
+        <div><div class="t ell">${esc(eventTitle(e))}</div>${e.organizer ? `<div class="o ell">${esc(e.organizer)}</div>` : ''}</div></div>`).join('') || `<div class="empty">${T.noBookings}</div>`}
+    </div>`).join('');
+  fit();
+  note(d.calendarError ? T.calendarDown : null);
+}
+
+/** A door sign cannot scroll: drop past meetings first, then whole entries from the end. */
+function fit(){
+  const a = $('agenda'), over = () => a.scrollHeight > a.clientHeight + 1;
+  while (over()){
+    const past = a.querySelector('.ev.past');
+    if (past) { past.remove(); continue; }
+    const day = a.lastElementChild;
+    if (!day) break;
+    const evs = day.querySelectorAll('.ev');
+    if (evs.length > 1) evs[evs.length - 1].remove();
+    else if (a.children.length > 1) day.remove();
+    else break;
+  }
+}
+const loop = () => load().finally(() => setTimeout(loop, 30000));
+setLang('en'); tick(); loop(); setInterval(tick, 5000);
+addEventListener('resize', load);
+</script>
+</body>
+</html>

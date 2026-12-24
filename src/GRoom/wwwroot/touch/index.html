@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>G-Room controls</title>
+<link rel="stylesheet" href="/shared/kiosk.css">
+<style>
+  html{font-size:min(calc(100vw/128),calc(100vh/80))}
+  .app{height:100vh;display:grid;grid-template-columns:44rem minmax(0,1fr)}
+  .tb{border-radius:1.6rem;min-height:6.4rem;padding:0 2.4rem;font-size:1.8rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:1rem;background:var(--panel2);transition:transform .08s}
+  .tb:active{transform:scale(.97)}
+  .tb.pri{background:var(--accent);color:#fff}
+  .tb.danger{background:var(--danger);color:#fff}
+  .tb.small{min-height:4.8rem;font-size:1.5rem;background:var(--panel);color:var(--muted)}
+  .tag{display:inline-flex;align-items:center;gap:.8rem;font-size:1.4rem;font-weight:700;text-transform:uppercase;letter-spacing:.1rem}
+  .left{padding:4rem 3.6rem;display:flex;flex-direction:column;gap:2rem;background:#141B2B;min-width:0}
+  .room{font-size:2.6rem;font-weight:700}
+  .clock{font-size:9.6rem;font-weight:300;letter-spacing:-.3rem;line-height:1;font-variant-numeric:tabular-nums}
+  .date{font-size:1.8rem;color:var(--muted);margin-top:.8rem}
+  .state{margin-top:auto;background:#1C2436;border-radius:1.6rem;padding:2rem 2.2rem;display:flex;flex-direction:column;gap:.6rem;min-width:0}
+  .state .u{font-size:2.2rem;font-weight:600}
+  .state .m{font-size:1.5rem;color:var(--muted)}
+  .right{padding:4rem;display:flex;flex-direction:column;gap:1.6rem;min-height:0;min-width:0}
+  .head{display:flex;align-items:baseline;justify-content:space-between}
+  .head h1{font-size:2.4rem;font-weight:600}
+  .head span{font-size:1.5rem;color:var(--muted)}
+  .list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1.6rem;scrollbar-width:none}
+  .ev{flex-shrink:0;display:grid;grid-template-columns:9.6rem minmax(0,1fr) auto;align-items:center;gap:2rem;padding:1.8rem 2.2rem;border-radius:1.6rem;background:var(--panel);border:2px solid transparent}
+  .ev.now{border-color:var(--accent)}
+  .ev.past{opacity:.62}
+  .ev .time{font-size:1.8rem;font-weight:600;line-height:1.35}
+  .ev .time span{color:var(--muted);font-weight:400}
+  .ev .t{font-size:2rem;font-weight:600}
+  .ev .o{font-size:1.5rem;color:var(--muted);margin-top:.4rem}
+  .ev .tb,.ev .later{min-width:14rem;text-align:center}
+  .ev .later{font-size:1.5rem;color:var(--muted)}
+  .empty{font-size:1.8rem;color:var(--muted);padding:3rem 0}
+  .note{font-size:1.4rem;color:#FFC66B}
+  .ov{position:fixed;inset:0;background:#0B0F18;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.8rem;text-align:center;padding:4rem;z-index:1}
+  .ov.show{display:flex}
+  .ov.top{z-index:2}
+  .ov h1{font-size:4.4rem;font-weight:700;max-width:110rem;overflow-wrap:anywhere}
+  .ov .sub{font-size:1.8rem;color:var(--muted);max-width:80rem}
+  .timer{font-size:7.2rem;font-weight:300;font-variant-numeric:tabular-nums}
+  .btns{display:flex;flex-wrap:wrap;justify-content:center;gap:1.6rem;margin-top:2.4rem}
+  .btns .tb{min-width:22rem}
+  .vol{display:flex;align-items:center;gap:1rem;margin-top:.8rem}
+  .bar{width:24rem;height:.8rem;border-radius:.4rem;background:var(--panel2);overflow:hidden}
+  .bar div{height:100%;border-radius:.4rem;background:#9DBCFF}
+  .spin{width:7rem;height:7rem;border:.7rem solid var(--panel2);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .code{font:600 5.2rem ui-monospace,Menlo,monospace;letter-spacing:.6rem;padding:1.6rem 3.2rem;border-radius:1.6rem;background:var(--panel)}
+  .code i{font-style:normal;color:#4A5876}
+  .err{font-size:1.6rem;color:var(--bad);min-height:2.2rem}
+  .kbd{display:grid;grid-template-columns:repeat(10,8.4rem);gap:.9rem}
+  .kbd button{height:7rem;border-radius:1.2rem;background:var(--panel2);font-size:2.2rem;font-weight:600}
+  .kbd button:active{background:var(--accent)}
+  @media (orientation:portrait){
+    html{font-size:min(calc(100vw/80),calc(100vh/110))}
+    .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+    .kbd{grid-template-columns:repeat(10,6.4rem)}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="left">
+    <div class="room ell" id="room">&nbsp;</div>
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="state" id="state"></div>
+    <button type="button" class="tb" id="openCode" data-t="enterCode">Enter code</button>
+  </section>
+  <section class="right">
+    <div class="head"><h1 data-t="todaysMeetings">Today’s meetings</h1><span id="count"></span></div>
+    <div class="note" id="note" role="status" hidden></div>
+    <div class="list" id="list"></div>
+  </section>
+</div>
+
+<div class="ov" id="ovStarting">
+  <div class="spin"></div>
+  <h1 id="stTitle"></h1>
+  <div class="sub" id="stHint" data-t="connectingHint"></div>
+  <div class="btns"><button type="button" class="tb" id="cancelStart" data-t="cancel">Cancel</button></div>
+</div>
+
+<div class="ov" id="ovCall">
+  <span class="tag" style="color:var(--bad)"><span class="dot"></span><span data-t="live">Live</span></span>
+  <h1 id="callTitle"></h1>
+  <div class="timer" id="timer">00:00</div>
+  <div class="btns">
+    <button type="button" class="tb" id="mic">Mute microphone</button>
+    <button type="button" class="tb danger" id="end" data-t="endMeeting">End meeting</button>
+  </div>
+  <div class="vol" id="vol" hidden>
+    <button type="button" class="tb small" id="quieter" data-t="quieter">Quieter</button>
+    <div class="bar" role="meter" id="volMeter" aria-valuemin="0" aria-valuemax="100"><div id="volBar"></div></div>
+    <button type="button" class="tb small" id="louder" data-t="louder">Louder</button>
+  </div>
+</div>
+
+<div class="ov" id="ovCode">
+  <h1 data-t="meetingCode">Meeting code</h1>
+  <div class="code" id="codeVal"></div>
+  <div class="err" id="codeErr" role="alert"></div>
+  <div class="kbd" id="kbd"></div>
+  <div class="btns">
+    <button type="button" class="tb" id="codeCancel" data-t="cancel">Cancel</button>
+    <button type="button" class="tb pri" id="codeJoin" data-t="join">Join</button>
+  </div>
+</div>
+
+<div class="ov top" id="ovError" role="alertdialog">
+  <h1 data-t="failed">That did not work</h1>
+  <div class="sub" id="errMsg"></div>
+  <div class="btns"><button type="button" class="tb pri" id="errOk" data-t="ok">OK</button></div>
+</div>
+
+<script src="/shared/kiosk.js"></script>
+<script>
+let status = {}, events = [], prevState = null, loaded = false;
+const show = (id, on) => $(id).classList.toggle('show', on);
+const fail = m => { $('errMsg').textContent = m; show('ovError', true); };
+
+function tick(){
+  const n = new Date();
+  $('clock').textContent = hm(n);
+  $('date').textContent = longDate(n);
+  if (status.meeting){
+    const s = Math.max(0, Math.floor((n - new Date(status.meeting.startedAt)) / 1000)), h = Math.floor(s / 3600);
+    $('timer').textContent = `${h ? h + ':' : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  }
+}
+
+function note(text){ $('note').hidden = !text; $('note').textContent = text ?? ''; }
+
+async function refreshStatus(){
+  try { status = await api('/api/status'); }
+  catch (e) { note(problemText(e)); return; }
+  if (setLang(status.lang)){ renderKeys(); renderCode(); renderList(); tick(); }
+  note(status.calendarError ? T.calendarDown : null);
+  $('room').textContent = status.room;
+  const st = status.state, title = status.meeting?.title ?? '';
+  show('ovStarting', st === 'Starting' || st === 'Ending');
+  $('stTitle').textContent = st === 'Ending' ? T.ending : T.connecting(title);
+  $('stHint').hidden = $('cancelStart').hidden = st === 'Ending';
+  show('ovCall', st === 'InCall');
+  $('callTitle').textContent = title;
+  $('mic').textContent = status.micMuted ? T.unmute : T.mute;
+  $('mic').classList.toggle('danger', !!status.micMuted);
+  renderVolume();
+  if (st === 'Error' && prevState !== 'Error' && prevState !== null) fail(status.error);
+  prevState = st;
+  renderState();
+}
+
+function renderVolume(){
+  $('vol').hidden = status.volume == null;
+  $('volBar').style.width = (status.volume ?? 0) + '%';
+  $('volMeter').setAttribute('aria-valuenow', status.volume ?? 0);
+  $('volMeter').setAttribute('aria-label', T.volume);
+}
+
+async function refreshEvents(force){
+  try { events = await api('/api/calendar/today' + (force ? '?force=true' : '')); loaded = true; }
+  catch { return; } // keep the last known list; refreshStatus reports the problem
+  renderList(); renderState();
+}
+
+function renderState(){
+  if (!loaded) return;
+  const timed = events.filter(e => !e.allDay), cur = timed.find(e => e.current), next = timed.find(e => !e.past && !e.current);
+  const tag = (color, text) => `<span class="tag" style="color:${color}"><span class="dot"></span>${text}</span>`;
+  $('state').innerHTML = cur
+    ? `${tag('var(--bad)', T.busy)}<span class="u">${T.until(hm(cur.end))}</span><span class="m ell">${esc(T.nowTitle(eventTitle(cur)))}</span>`
+    : `${tag('var(--ok)', T.free)}<span class="u">${next ? T.until(hm(next.start)) : T.restOfDay}</span>${next ? `<span class="m ell">${esc(T.nextTitle(eventTitle(next)))}</span>` : ''}`;
+}
+
+let listHtml = '';
+function renderList(){
+  const items = events.filter(e => !e.allDay);
+  $('count').textContent = items.length ? T.bookings(items.length) : '';
+  const html = items.map(e => `
+    <div class="ev ${e.current || e.joinable ? 'now' : ''} ${e.past ? 'past' : ''}">
+      <div class="time">${hm(e.start)}<br><span>${hm(e.end)}</span></div>
+      <div><div class="t ell">${esc(eventTitle(e))}</div><div class="o ell">${esc([e.organizer, e.hasMeet ? null : T.noLink].filter(Boolean).join(' · '))}</div></div>
+      ${e.joinable ? `<button type="button" class="tb pri" data-id="${esc(e.id)}">${T.start}</button>`
+        : e.past || !e.hasMeet ? '<span></span>' : `<span class="later">${T.from(hm(e.start))}</span>`}
+    </div>`).join('') || (loaded ? `<div class="empty">${T.noMeetings}</div>` : '');
+  if (html !== listHtml) $('list').innerHTML = listHtml = html; // no re-render under a finger
+}
+$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) start({ eventId: b.dataset.id }); };
+
+async function start(body){
+  try { await api('/api/meeting/start', body); show('ovCode', false); }
+  catch (e) { fail(e.status === 401 ? T.noAccess : e.status ? e.message : T.offline); }
+  refreshStatus();
+}
+const act = (id, path, body) => $(id).onclick = async () => {
+  $(id).disabled = true;
+  try { await api(path, typeof body === 'function' ? body() : {}); } catch (e) { fail(e.status ? e.message : T.offline); }
+  $(id).disabled = false;
+  refreshStatus();
+};
+act('end', '/api/meeting/end'); act('cancelStart', '/api/meeting/end'); act('mic', '/api/meeting/mic/toggle');
+act('quieter', '/api/meeting/volume', () => ({ percent: Math.max(0, status.volume - 10) }));
+act('louder', '/api/meeting/volume', () => ({ percent: Math.min(100, status.volume + 10) }));
+$('errOk').onclick = () => show('ovError', false);
+
+// Meet codes are xxx-xxxx-xxx, letters only
+let code = '';
+function renderKeys(){
+  const rows = lang === 'de' ? ['qwertzuiop', 'asdfghjkl', 'yxcvbnm'] : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  const key = k => `<button type="button" data-k="${k}">${k.toUpperCase()}</button>`;
+  $('kbd').innerHTML = [...rows[0]].map(key).join('') + [...rows[1]].map(key).join('') +
+    `<button type="button" data-k="back" aria-label="${T.backspace}">⌫</button>` + [...rows[2]].map(key).join('') +
+    `<button type="button" data-k="clear" style="grid-column:span 3">${T.clear}</button>`;
+}
+function renderCode(){
+  const c = [...code.padEnd(10, '·')].map(x => x === '·' ? '<i>·</i>' : x).map((x, i) => (i === 3 || i === 7 ? '-' : '') + x);
+  $('codeVal').innerHTML = c.join('');
+  $('codeErr').textContent = '';
+}
+$('kbd').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === 'back') code = code.slice(0, -1); else if (k === 'clear') code = ''; else if (code.length < 10) code += k;
+  renderCode();
+};
+$('openCode').onclick = () => { code = ''; renderCode(); show('ovCode', true); };
+$('codeCancel').onclick = () => show('ovCode', false);
+$('codeJoin').onclick = () => { if (code.length !== 10) $('codeErr').textContent = T.codeLength; else start({ code }); };
+
+// Self-scheduling instead of setInterval, so slow responses do not pile up
+const loop = (fn, ms) => { const run = () => fn().finally(() => setTimeout(run, ms)); run(); };
+tick(); setInterval(tick, 1000);
+loop(refreshStatus, 1500);
+refreshEvents(true).finally(() => setTimeout(() => loop(() => refreshEvents(false), 30000), 30000));
+</script>
+</body>
+</html>

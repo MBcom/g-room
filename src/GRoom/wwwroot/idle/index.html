@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>G-Room</title>
+<link rel="stylesheet" href="/shared/kiosk.css">
+<style>
+  html{font-size:min(calc(100vw/128),calc(100vh/72))}
+  body{cursor:none;height:100vh}
+  .p{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2rem;text-align:center;padding:4rem;background:radial-gradient(ellipse 60% 70% at 85% 110%,#18294A 0%,#0F1420 70%)}
+  .clock{font-size:16rem;font-weight:200;letter-spacing:-.6rem;line-height:1;font-variant-numeric:tabular-nums}
+  .date{font-size:2.6rem;color:var(--muted)}
+  .room{font-size:4rem;font-weight:700;margin-top:4.8rem}
+  .hint{font-size:2rem;color:var(--muted)}
+  .next{margin-top:3.6rem;display:flex;align-items:center;gap:1.8rem;padding:1.8rem 2.6rem;border-radius:1.6rem;background:var(--panel);max-width:100%}
+  .next .l,.box .l{font-size:1.4rem;font-weight:700;letter-spacing:.15rem;text-transform:uppercase;color:var(--muted);flex-shrink:0}
+  .next .t{font-size:2.2rem;font-weight:600}
+  .next .o{font-size:1.8rem;color:var(--muted);flex-shrink:0}
+  .s{height:100%;max-width:180rem;margin:0 auto;padding:7.2rem 8.8rem;display:grid;grid-template-columns:minmax(0,1fr) 40rem;gap:6.4rem;align-items:center}
+  .s .a{display:flex;flex-direction:column;gap:2.2rem}
+  .s svg{width:7.2rem;height:7.2rem}
+  .s h1{font-size:5.2rem;font-weight:700;letter-spacing:-.1rem;line-height:1.1}
+  .s p{font-size:2.2rem;color:var(--muted);line-height:1.5}
+  .box{background:var(--panel);border-radius:2rem;padding:3.2rem;display:flex;flex-direction:column;gap:2rem}
+  .box ol{margin:0;padding-left:2.6rem;display:flex;flex-direction:column;gap:1.4rem;font-size:1.9rem;line-height:1.4}
+  .code{font:600 3rem ui-monospace,Menlo,monospace;letter-spacing:.2rem;padding:1.6rem 2rem;border-radius:1.2rem;background:var(--bg);text-align:center}
+  .box .r{font-size:1.6rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="p" id="participants" hidden>
+  <div class="clock" id="clock"></div>
+  <div class="date" id="date"></div>
+  <div class="room" id="room">&nbsp;</div>
+  <div class="hint" data-t="startHint"></div>
+  <div class="next" id="next" hidden><span class="l" data-t="next"></span><span class="t ell" id="nextT"></span><span class="o" id="nextO"></span></div>
+</div>
+<div class="s" id="presentation" hidden>
+  <div class="a">
+    <svg viewBox="0 0 72 72" aria-hidden="true" fill="none" stroke="#3D8BFD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="60" height="38" rx="6"/><path d="M36 22v18M28 30l8-8 8 8M24 60h24"/></svg>
+    <h1 data-t="presentTitle"></h1>
+    <p data-t="presentText"></p>
+  </div>
+  <div class="box">
+    <div class="l" data-t="fromLaptop"></div>
+    <ol><li id="step1"></li><li data-t="step2"></li></ol>
+    <div class="code" id="code" hidden></div>
+    <div class="r ell" id="where"></div>
+  </div>
+</div>
+<script src="/shared/kiosk.js"></script>
+<script>
+const presentation = (new URLSearchParams(location.search).get('role') ?? '').toLowerCase() === 'presentation';
+$(presentation ? 'presentation' : 'participants').hidden = false;
+
+function tick(){ const n = new Date(); $('clock').textContent = hm(n); $('date').textContent = longDate(n); }
+
+async function load(){
+  const d = await api('/api/room/info?days=1');
+  setLang(d.lang); tick();
+  $('room').textContent = d.room;
+  // A meeting that is running but was not started yet is still the one to point at
+  const e = d.current?.hasMeet ? d.current : d.next;
+  $('next').hidden = !e;
+  if (e){ $('nextT').textContent = `${hm(e.start)} · ${eventTitle(e)}`; $('nextO').textContent = e.organizer ?? ''; }
+  if (presentation){
+    const p = await api('/api/room/present');
+    $('step1').textContent = p.code ? T.step1code : T.step1;
+    $('code').hidden = !p.code;
+    $('code').textContent = p.code ?? '';
+    $('where').textContent = [d.room, p.title].filter(Boolean).join(' · ');
+  }
+}
+const loop = () => load().catch(() => {}).finally(() => setTimeout(loop, 30000));
+setLang('en'); $('step1').textContent = T.step1; tick(); loop(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

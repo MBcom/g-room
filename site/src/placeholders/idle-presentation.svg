@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="Inter,system-ui,-apple-system,Segoe UI,sans-serif">
+<rect x="0" y="0" width="1280" height="720" rx="0" fill="#0F1420" />
+<g transform="translate(88 190)" fill="none" stroke="#3D8BFD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="12" width="60" height="38" rx="6"/><path d="M36 40V22M28 30l8-8 8 8M24 60h24"/></g>
+<text x="88" y="328" font-size="52" fill="#E9EDF5" font-weight="700" text-anchor="start" letter-spacing="-1">Presentations</text>
+<text x="88" y="386" font-size="52" fill="#E9EDF5" font-weight="700" text-anchor="start" letter-spacing="-1">show up here</text>
+<text x="88" y="436" font-size="22" fill="#A3AEC2" font-weight="400" text-anchor="start" letter-spacing="0">As soon as someone in the meeting shares their</text>
+<text x="88" y="468" font-size="22" fill="#A3AEC2" font-weight="400" text-anchor="start" letter-spacing="0">screen, this display shows the shared content.</text>
+<rect x="792" y="170" width="400" height="380" rx="20" fill="#171E2D" />
+<text x="824" y="218" font-size="14" fill="#A3AEC2" font-weight="700" text-anchor="start" letter-spacing="1.5">PRESENT FROM YOUR LAPTOP</text>
+<text x="824" y="266" font-size="19" fill="#E9EDF5" font-weight="400" text-anchor="start" letter-spacing="0">1. Join the meeting with this code.</text>
+<text x="824" y="294" font-size="19" fill="#E9EDF5" font-weight="400" text-anchor="start" letter-spacing="0">    Keep your laptop muted.</text>
+<text x="824" y="338" font-size="19" fill="#E9EDF5" font-weight="400" text-anchor="start" letter-spacing="0">2. Click Present now and pick a</text>
+<text x="824" y="366" font-size="19" fill="#E9EDF5" font-weight="400" text-anchor="start" letter-spacing="0">    window or tab.</text>
+<rect x="824" y="398" width="336" height="74" rx="12" fill="#0F1420" />
+<text x="992" y="446" font-size="30" fill="#E9EDF5" font-weight="600" text-anchor="middle" letter-spacing="2" font-family="ui-monospace,Menlo,monospace">abc-defg-hij</text>
+<text x="824" y="512" font-size="16" fill="#A3AEC2" font-weight="400" text-anchor="start" letter-spacing="0">New York · Sprint review</text>
+</svg>
