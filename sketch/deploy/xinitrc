@@ -1,0 +1,11 @@
+#!/bin/sh
+# Kiosk-X-Session: kein Bildschirmschoner, kein Cursor, Openbox als minimaler WM (für --window-position).
+xset s off; xset s noblank; xset -dpms
+# Monitor-Reihenfolge ggf. hier fixieren, z. B.:
+# xrandr --output HDMI-1 --mode 1920x1080 --pos 0x0 --output HDMI-2 --mode 1920x1080 --pos 1920x0 --output DP-1 --mode 1920x1080 --pos 3840x0
+unclutter-xfixes --hide-on-touch &
+openbox &
+WM=$!
+systemctl --user import-environment DISPLAY XAUTHORITY
+systemctl --user restart meetroom
+wait $WM

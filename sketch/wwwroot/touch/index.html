@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>MeetRoom Touch</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  body{overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  .app{display:grid;grid-template-columns:38% 1fr;height:100vh}
+  .left{padding:4vh 3vw;display:flex;flex-direction:column;gap:2vh;background:linear-gradient(160deg,#141b2b,#0f1420)}
+  .room{font-size:2.6vw;font-weight:700}
+  .clock{font-size:7vw;font-weight:200;letter-spacing:-.03em;line-height:1}
+  .date{color:var(--muted);font-size:1.3vw}
+  .busy{margin-top:auto;padding:2.2vh 1.6vw;border-radius:var(--radius);background:var(--panel)}
+  .busy h3{margin:0 0 .4em;font-size:1.1vw;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+  .busy .t{font-size:1.7vw;font-weight:600}
+  .actions{display:flex;gap:1vw}
+  .btn{flex:1;padding:2.2vh 1vw;border-radius:var(--radius);background:var(--panel2);font-size:1.3vw;font-weight:600;transition:transform .08s}
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--accent)}
+  .btn.danger{background:var(--bad)}
+  .right{padding:4vh 3vw;display:flex;flex-direction:column;min-height:0}
+  .right h2{margin:0 0 2vh;font-size:1.5vw;font-weight:600}
+  .list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:1.4vh;padding-right:.5vw}
+  .ev{display:grid;grid-template-columns:8vw 1fr auto;align-items:center;gap:1.4vw;padding:2.2vh 1.6vw;border-radius:var(--radius);
+      background:var(--panel);border:2px solid transparent}
+  .ev.current{border-color:var(--accent)}
+  .ev.past{opacity:.4}
+  .ev .time{font-size:1.3vw;font-weight:600;line-height:1.3}
+  .ev .time small{display:block;color:var(--muted);font-weight:400}
+  .ev .title{font-size:1.4vw;font-weight:600}
+  .ev .org{color:var(--muted);font-size:1vw;margin-top:.3em}
+  .ev .go{padding:1.6vh 1.6vw;border-radius:12px;background:var(--accent);font-weight:700;font-size:1.1vw}
+  .ev .go[disabled]{background:var(--panel2);color:var(--muted)}
+  .empty{color:var(--muted);font-size:1.3vw;padding:4vh 0}
+  .overlay{position:fixed;inset:0;background:rgba(10,14,22,.94);display:none;place-items:center;z-index:10}
+  .overlay.show{display:grid}
+  .card{width:min(70vw,1100px);text-align:center}
+  .card h1{font-size:3vw;margin:.2em 0}
+  .card .sub{color:var(--muted);font-size:1.4vw}
+  .card .big{display:flex;gap:2vw;justify-content:center;margin-top:5vh}
+  .card .big .btn{flex:0 0 18vw;padding:4vh 1vw;font-size:1.6vw}
+  .spinner{width:6vw;height:6vw;border:.6vw solid var(--panel2);border-top-color:var(--accent);border-radius:50%;margin:0 auto 3vh;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .kbd{display:grid;grid-template-columns:repeat(10,1fr);gap:.7vw;margin-top:3vh}
+  .kbd button{padding:2.2vh 0;border-radius:10px;background:var(--panel2);font-size:1.5vw;font-weight:600}
+  .code{font-size:3.4vw;font-family:ui-monospace,Menlo,monospace;letter-spacing:.15em;min-height:1.4em;padding:2vh;border-radius:var(--radius);background:var(--panel)}
+  .err{color:var(--bad);font-size:1.2vw;min-height:1.5em;margin-top:1.5vh}
+  .timer{font-size:5vw;font-weight:200;margin-top:1vh}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="left">
+    <div class="room" id="room">…</div>
+    <div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </div>
+    <div class="busy" id="busy"></div>
+    <div class="actions">
+      <button class="btn" onclick="openCode()">Meeting-Code eingeben</button>
+    </div>
+  </section>
+  <section class="right">
+    <h2>Termine heute</h2>
+    <div class="list" id="list"><div class="empty">Lade Termine…</div></div>
+  </section>
+</div>
+
+<div class="overlay" id="ovStarting"><div class="card">
+  <div class="spinner"></div>
+  <h1 id="stTitle">Verbinde…</h1>
+  <div class="sub">Kameras und Bildschirme werden dem Meeting hinzugefügt.</div>
+  <div class="big"><button class="btn" onclick="endMeeting()">Abbrechen</button></div>
+</div></div>
+
+<div class="overlay" id="ovCall"><div class="card">
+  <div class="sub">Läuft</div>
+  <h1 id="callTitle"></h1>
+  <div class="timer" id="callTimer">00:00</div>
+  <div class="big">
+    <button class="btn" id="micBtn" onclick="toggleMic()">Mikrofon stumm</button>
+    <button class="btn danger" onclick="endMeeting()">Meeting beenden</button>
+  </div>
+</div></div>
+
+<div class="overlay" id="ovCode"><div class="card">
+  <h1>Meeting-Code</h1>
+  <div class="code" id="codeVal"></div>
+  <div class="err" id="codeErr"></div>
+  <div class="kbd" id="kbd"></div>
+  <div class="big">
+    <button class="btn" onclick="closeOv('ovCode')">Abbrechen</button>
+    <button class="btn primary" onclick="joinCode()">Beitreten</button>
+  </div>
+</div></div>
+
+<div class="overlay" id="ovError"><div class="card">
+  <h1>Das hat nicht geklappt</h1>
+  <div class="sub" id="errMsg"></div>
+  <div class="big"><button class="btn primary" onclick="closeOv('ovError')">OK</button></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hm = d => new Date(d).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+let status = {}, events = [], lastError = null;
+
+function tick(){
+  const n = new Date();
+  $('clock').textContent = hm(n);
+  $('date').textContent = n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+  if (status.meeting) {
+    const s = Math.max(0, Math.floor((n - new Date(status.meeting.startedAt)) / 1000));
+    $('callTimer').textContent = `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+  }
+}
+
+// Externes Raum-Tablet: Token aus der URL (?token=…) mitschicken; am Raum-PC (localhost) nicht nötig
+const TOKEN = new URLSearchParams(location.search).get('token');
+async function api(path, body){
+  const headers = {'Content-Type':'application/json'};
+  if (TOKEN) headers['X-Room-Token'] = TOKEN;
+  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
+  if (!r.ok) throw new Error(j?.error || r.statusText);
+  return j;
+}
+
+async function refreshStatus(){
+  try {
+    status = await api('/api/status');
+    $('room').textContent = status.room;
+    const st = status.state;
+    $('ovStarting').classList.toggle('show', st === 'Starting' || st === 'Ending');
+    $('stTitle').textContent = st === 'Ending' ? 'Beende Meeting…' : `Verbinde mit „${status.meeting?.title ?? ''}“…`;
+    $('ovCall').classList.toggle('show', st === 'InCall');
+    if (st === 'InCall') {
+      $('callTitle').textContent = status.meeting?.title ?? '';
+      $('micBtn').textContent = status.micMuted ? 'Mikrofon an' : 'Mikrofon stumm';
+      $('micBtn').classList.toggle('danger', status.micMuted);
+    }
+    if (st === 'Error' && status.error && status.error !== lastError) {
+      lastError = status.error; $('errMsg').textContent = status.error; $('ovError').classList.add('show');
+    }
+    renderBusy();
+  } catch {}
+}
+
+async function refreshEvents(force){
+  try { events = await api('/api/calendar/today' + (force ? '?force=true' : '')); } catch { events = []; }
+  renderList(); renderBusy();
+}
+
+function renderBusy(){
+  const cur = events.find(e => e.current && !e.allDay);
+  const nxt = events.find(e => !e.past && !e.current && !e.allDay);
+  $('busy').innerHTML = cur
+    ? `<h3><span class="pill bad"><span class="dot"></span>Belegt</span></h3><div class="t">${esc(cur.title)}</div><div class="muted">bis ${hm(cur.end)}</div>`
+    : `<h3><span class="pill ok"><span class="dot"></span>Frei</span></h3><div class="t">${nxt ? 'bis ' + hm(nxt.start) : 'für den Rest des Tages'}</div>${nxt ? `<div class="muted">Danach: ${esc(nxt.title)}</div>` : ''}`;
+}
+
+function renderList(){
+  const items = events.filter(e => !e.allDay);
+  if (!items.length) { $('list').innerHTML = '<div class="empty">Keine Termine für heute.</div>'; return; }
+  $('list').innerHTML = items.map(e => `
+    <div class="ev ${e.current ? 'current' : ''} ${e.past ? 'past' : ''}">
+      <div class="time">${hm(e.start)}<small>${hm(e.end)}</small></div>
+      <div><div class="title">${esc(e.title)}</div><div class="org">${esc(e.organizer ?? '')}${e.hasMeet ? '' : ' · kein Meet-Link'}</div></div>
+      ${e.hasMeet && !e.past ? `<button class="go" ${e.joinable ? '' : 'disabled'} data-id="${esc(e.id)}">${e.joinable ? 'Starten' : 'Später'}</button>` : '<span></span>'}
+    </div>`).join('');
+  $('list').querySelectorAll('.go:not([disabled])').forEach(b => b.onclick = () => start({eventId: b.dataset.id}));
+}
+
+async function start(body){
+  try { await api('/api/meeting/start', body); closeOv('ovCode'); refreshStatus(); }
+  catch (e) { $('errMsg').textContent = e.message; $('ovError').classList.add('show'); }
+}
+async function endMeeting(){ await api('/api/meeting/end', {}).catch(()=>{}); refreshStatus(); }
+async function toggleMic(){ const r = await api('/api/meeting/mic/toggle', {}); status.micMuted = r.muted; refreshStatus(); }
+
+// Code-Eingabe: Meet-Codes sind xxx-xxxx-xxx (nur Buchstaben)
+let code = '';
+const keys = 'qwertzuiopasdfghjklyxcvbnm'.split('');
+$('kbd').innerHTML = keys.map(k => `<button data-k="${k}">${k.toUpperCase()}</button>`).join('') +
+  `<button data-k="back" style="grid-column:span 2">⌫</button><button data-k="clear" style="grid-column:span 2">Leeren</button>`;
+$('kbd').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (k === 'back') code = code.slice(0,-1); else if (k === 'clear') code = ''; else if (code.length < 10) code += k;
+  renderCode();
+};
+function renderCode(){
+  const c = code.padEnd(10, '·');
+  $('codeVal').textContent = `${c.slice(0,3)}-${c.slice(3,7)}-${c.slice(7)}`;
+  $('codeErr').textContent = '';
+}
+function openCode(){ code=''; renderCode(); $('ovCode').classList.add('show'); }
+function closeOv(id){ $(id).classList.remove('show'); if (id === 'ovError') lastError = status.error; }
+function joinCode(){
+  if (code.length !== 10) { $('codeErr').textContent = 'Der Code hat 10 Buchstaben.'; return; }
+  start({code});
+}
+
+tick(); refreshStatus(); refreshEvents(true);
+setInterval(tick, 1000); setInterval(refreshStatus, 1500); setInterval(() => refreshEvents(false), 30000);
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>

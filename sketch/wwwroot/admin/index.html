@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="de" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeetRoom Admin</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  body{font-size:14px}
+  header{display:flex;align-items:center;gap:16px;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0}
+  header .sp{flex:1}
+  nav{display:flex;gap:4px;padding:10px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  nav button{padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:600}
+  nav button.on{background:var(--panel2);color:var(--text)}
+  main{padding:24px;max-width:1200px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px}
+  .card h3{margin:0 0 14px;font-size:15px;display:flex;align-items:center;gap:10px}
+  .card h3 .sp{flex:1}
+  label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+  label.chk{flex-direction:row;align-items:center;gap:8px;color:var(--text)}
+  input,select,textarea{font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);border-color:transparent}
+  textarea{width:100%;min-height:520px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+  .b{padding:8px 14px;border-radius:8px;background:var(--panel2);font-weight:600;border:1px solid var(--line)}
+  .b.p{background:var(--accent);border-color:var(--accent)}
+  .b.d{color:var(--bad)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  table{width:100%;border-collapse:collapse}
+  td,th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:12px}
+  .snap{max-width:100%;border-radius:8px;margin-top:12px;display:block}
+  .toast{position:fixed;bottom:20px;right:20px;padding:12px 18px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:none}
+  .help{color:var(--muted);font-size:12.5px;line-height:1.5;margin:-4px 0 14px}
+  code{background:var(--bg);padding:1px 5px;border-radius:4px}
+  .logs td{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>MeetRoom Admin</h1><span class="muted" id="hdrRoom"></span><span class="sp"></span>
+  <button class="b" onclick="applyCfg()">Übernehmen &amp; neu starten</button>
+  <button class="b p" onclick="save()">Speichern</button>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+const TABS = { status:'Status', room:'Raum', cameras:'Kameras', audio:'Audio', screens:'Bildschirme', panels:'Tablets & Türschild', calendar:'Kalender', selectors:'Meet-Selektoren', logs:'Logs' };
+let cfg = null, dev = { audioSources:[], audioSinks:[], videoDevices:[], monitors:[] }, tab = location.hash.slice(1) || 'status', dirty = false;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = (m, bad) => { const t = $('toast'); t.textContent = m; t.style.color = bad ? 'var(--bad)' : ''; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 3500); };
+
+async function api(path, method = 'GET', body){
+  const r = await fetch(path, { method, headers: body !== undefined ? {'Content-Type':'application/json'} : {}, body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)) });
+  if (!r.ok) { let m = r.statusText; try { const j = await r.json(); m = j.error || j.detail || j.title || m; } catch {} throw new Error(m); }
+  const ct = r.headers.get('content-type') || '';
+  return ct.includes('json') ? r.json() : ct.includes('image') ? r.blob() : r.text();
+}
+
+// ---- Feld-Helfer: bindet Inputs direkt an Objekt-Eigenschaften ----
+let binds = [];
+function f(obj, key, label, type = 'text', opts) {
+  const id = 'f' + binds.length; binds.push({ id, obj, key, type });
+  const v = obj[key];
+  if (type === 'bool') return `<label class="chk"><input id="${id}" type="checkbox" ${v ? 'checked' : ''}> ${label}</label>`;
+  if (type === 'select') return `<label>${label}<select id="${id}">${opts.map(o => { const [val, txt] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${String(val) === String(v ?? '') ? 'selected' : ''}>${esc(txt)}</option>`; }).join('')}</select></label>`;
+  return `<label>${label}<input id="${id}" type="${type === 'int' ? 'number' : type}" value="${esc(v)}"></label>`;
+}
+function wire() {
+  for (const b of binds) {
+    const el = $(b.id); if (!el) continue;
+    el.addEventListener(b.type === 'bool' || b.type === 'select' ? 'change' : 'input', () => {
+      let v = b.type === 'bool' ? el.checked : el.value;
+      if (b.type === 'int') v = parseInt(v || '0', 10);
+      if (b.type === 'select' && v === '__null') v = null;
+      b.obj[b.key] = v; dirty = true;
+    });
+  }
+}
+
+function render() {
+  binds = [];
+  $('nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button class="${k === tab ? 'on' : ''}" onclick="go('${k}')">${v}</button>`).join('');
+  $('hdrRoom').textContent = cfg?.roomName ?? '';
+  $('main').innerHTML = (VIEWS[tab] || VIEWS.status)();
+  wire();
+  if (tab === 'status') loadStatus();
+  if (tab === 'logs') loadLogs();
+  if (tab === 'selectors') api('/api/admin/selectors').then(t => $('selTxt').value = typeof t === 'string' ? t : JSON.stringify(t, null, 2));
+}
+function go(t) { tab = t; location.hash = t; render(); }
+
+const VIEWS = {
+  status: () => `
+    <div class="card"><h3>Raum-Status<span class="sp"></span><button class="b" onclick="loadStatus()">Aktualisieren</button></h3><div id="stBody" class="muted">Lade…</div></div>
+    <div class="card"><h3>Test-Meeting</h3>
+      <div class="row"><input id="testCode" placeholder="abc-defg-hij oder Meet-Link" style="min-width:320px">
+      <button class="b p" onclick="testJoin()">Beitreten</button><button class="b d" onclick="api('/api/meeting/end','POST').then(loadStatus)">Beenden</button></div></div>
+    <div class="card"><h3>Dienste einzeln neu starten</h3><div class="row">
+      <button class="b" onclick="applyCfg('audio')">Audio</button><button class="b" onclick="applyCfg('video')">Video-Pipelines</button><button class="b" onclick="applyCfg('browsers')">Browser</button></div></div>`,
+
+  room: () => `
+    <div class="card"><h3>Allgemein</h3><div class="grid">
+      ${f(cfg, 'roomName', 'Raumname')}
+      ${f(cfg, 'xDisplay', 'X-Display')}
+      ${f(cfg, 'chromePath', 'Chrome-Pfad')}
+      ${f(cfg, 'meetLanguage', 'Meet-Sprache (hl)', 'select', ['de', 'en'])}
+    </div></div>
+    <div class="card"><h3>Meeting-Verhalten</h3><div class="grid">
+      ${f(cfg.meet, 'participantsLayout', 'Layout Teilnehmer-Screen', 'select', ['Tiled', 'Auto', 'Spotlight', 'Sidebar', ['', 'nicht ändern']])}
+      ${f(cfg.meet, 'presentationLayout', 'Layout Präsentations-Screen', 'select', ['Spotlight', 'Auto', 'Tiled', 'Sidebar', ['', 'nicht ändern']])}
+      ${f(cfg.meet, 'startMinutesBefore', 'Start möglich ab (min vorher)', 'int')}
+      ${f(cfg.meet, 'autoLeaveMinutesAfterEnd', 'Auto-Verlassen nach Terminende (min, 0=aus)', 'int')}
+      ${f(cfg.meet, 'admissionTimeoutSeconds', 'Warten auf Einlass (s)', 'int')}
+    </div></div>`,
+
+  cameras: () => cfg.cameras.map((c, i) => `
+    <div class="card"><h3>${esc(c.name || 'Kamera')}<span class="sp"></span>
+      <button class="b" onclick="snap(${i})">Snapshot testen</button><button class="b d" onclick="cfg.cameras.splice(${i},1);dirty=true;render()">Entfernen</button></h3>
+      <div class="grid">
+        ${f(c, 'name', 'Name')} ${f(c, 'enabled', 'aktiv', 'bool')}
+        ${f(c, 'ip', 'IP-Adresse')} ${f(c, 'port', 'RTSP-Port', 'int')}
+        ${f(c, 'username', 'Benutzer')} ${f(c, 'password', 'Passwort', 'password')}
+        ${f(c, 'rtspUrl', 'RTSP-URL-Vorlage')} ${f(c, 'transport', 'Transport', 'select', ['tcp', 'udp'])}
+        ${f(c, 'device', 'v4l2loopback-Gerät', 'select', uniq([c.device, ...dev.videoDevices.map(d => d.device)]).map(d => [d, d + label4(d)]))}
+        ${f(c, 'label', 'Gerätename (card_label)')}
+        ${f(c, 'width', 'Breite', 'int')} ${f(c, 'height', 'Höhe', 'int')} ${f(c, 'fps', 'FPS', 'int')}
+      </div><div id="snap${i}"></div></div>`).join('') + `
+    <p class="help">Platzhalter in der URL: <code>{user}</code> <code>{pass}</code> <code>{ip}</code> <code>{port}</code>. Gängige Pfade: Axis <code>/axis-media/media.amp</code>, Hikvision <code>/Streaming/Channels/101</code>, PTZOptics <code>/1</code>, Lumens <code>/stream1</code>, Panasonic <code>/MediaInput/h264</code>.</p>
+    <button class="b" onclick="addCam()">+ Kamera</button>`,
+
+  audio: () => `
+    <div class="card"><h3>Ausgabe</h3><div class="grid">
+      ${f(cfg.audio, 'outputSink', 'Lautsprecher (Sink)', 'select', [['', 'Systemstandard'], ...dev.audioSinks.map(s => [s.name, s.description]), ...(cfg.audio.outputSink && !dev.audioSinks.some(s => s.name === cfg.audio.outputSink) ? [[cfg.audio.outputSink, cfg.audio.outputSink + ' (nicht gefunden)']] : [])])}
+      ${f(cfg.audio, 'echoCancel', 'WebRTC-Echounterdrückung (PipeWire)', 'bool')}
+    </div><p class="help">Der Stem Hub hat eine eigene AEC. Läuft der Raumton komplett über den Hub, AEC hier ausschalten. Mit zusätzlichem USB-Sprechermikro an lassen.</p></div>
+    ${cfg.audio.inputs.map((a, i) => `
+    <div class="card"><h3>${esc(a.name || 'Eingang')}<span class="sp"></span><button class="b d" onclick="cfg.audio.inputs.splice(${i},1);dirty=true;render()">Entfernen</button></h3>
+      <div class="grid">
+        ${f(a, 'name', 'Name')} ${f(a, 'enabled', 'aktiv', 'bool')}
+        ${f(a, 'kind', 'Typ', 'select', [['PulseSource', 'Lokales Gerät (USB / Stem Hub USB / Dante AVIO)'], ['Aes67Rtp', 'Netzwerk: AES67 / RTP']])}
+        ${f(a, 'volumePercent', 'Pegel %', 'int')}
+        ${a.kind === 'PulseSource'
+          ? f(a, 'pulseSource', 'Quelle', 'select', [['', '– wählen –'], ...dev.audioSources.map(s => [s.name, s.description]), ...(a.pulseSource && !dev.audioSources.some(s => s.name === a.pulseSource) ? [[a.pulseSource, a.pulseSource + ' (nicht gefunden)']] : [])])
+          : `${f(a, 'ip', 'Geräte-IP (Stem Hub)')} ${f(a, 'multicastGroup', 'Multicast-Gruppe')} ${f(a, 'port', 'Port', 'int')} ${f(a, 'payloadType', 'Payload-Type', 'int')} ${f(a, 'encoding', 'Encoding', 'select', ['L24', 'L16'])} ${f(a, 'sampleRate', 'Samplerate', 'int')} ${f(a, 'channels', 'Kanäle', 'int')}`}
+      </div></div>`).join('')}
+    <button class="b" onclick="cfg.audio.inputs.push({id:Math.random().toString(36).slice(2,10),name:'Neuer Eingang',enabled:true,kind:'PulseSource',pulseSource:'',ip:'',multicastGroup:'239.69.0.1',port:5004,channels:1,payloadType:97,encoding:'L24',sampleRate:48000,volumePercent:100});dirty=true;render()">+ Audio-Eingang</button>`,
+
+  screens: () => `
+    <div class="row" style="margin-bottom:16px"><button class="b" onclick="adoptMonitors()">Monitore aus xrandr übernehmen</button>
+      <span class="muted">${dev.monitors.map(m => `${m.name}: ${m.width}×${m.height}+${m.x}+${m.y}`).join(' · ') || 'Keine Monitore erkannt'}</span></div>
+    ${cfg.screens.map((s, i) => `
+    <div class="card"><h3>${ROLE[s.role]}<span class="sp"></span>
+      ${s.role === 'Participants' || s.role === 'Presentation' ? `<button class="b" onclick="login('${s.role}',true)">Google-Login öffnen</button><button class="b" onclick="login('${s.role}',false)">Zurück in Kiosk</button>` : ''}
+      <button class="b d" onclick="cfg.screens.splice(${i},1);dirty=true;render()">Entfernen</button></h3>
+      <div class="grid">
+        ${f(s, 'x', 'X', 'int')} ${f(s, 'y', 'Y', 'int')} ${f(s, 'width', 'Breite', 'int')} ${f(s, 'height', 'Höhe', 'int')}
+        ${f(s, 'debugPort', 'CDP-Port', 'int')}
+        ${s.role === 'Participants' || s.role === 'Presentation' ? `
+          ${f(s, 'cameraId', 'Kamera', 'select', [['__null', 'keine'], ...cfg.cameras.map(c => [c.id, c.name])])}
+          ${f(s, 'micEnabled', 'Mikrofon aktiv', 'bool')} ${f(s, 'audioOutput', 'Tonausgabe', 'bool')}` : ''}
+      </div></div>`).join('')}
+    <div class="row" style="margin-bottom:16px">${Object.keys(ROLE).filter(r => !cfg.screens.some(s => s.role === r)).map(r => `<button class="b" onclick="addScreen('${r}')">+ ${ROLE[r]}</button>`).join('')}</div>
+    <p class="help">Kleiner Raum: nur „Teilnehmer“ anlegen (ein Bildschirm, eine Kamera) und die Bedienung über ein Raum-Tablet (Reiter „Tablets & Türschild“). Jede Meet-Instanz braucht ein angemeldetes Google-Konto im eigenen Profil. Empfohlen: zwei Raumkonten (z. B. <code>raum-x@</code> und <code>raum-x-praesentation@</code>). Nur eine Instanz darf Mikrofon und Ton haben, sonst entsteht Echo.</p>`,
+
+  panels: () => `
+    <div class="card"><h3>Externe Geräte</h3>
+      <p class="help">Raum-Tablets bedienen den Raum (Termine, Meeting starten/beenden, Mikro). Türschilder zeigen nur die Belegung. Jedes Gerät bekommt ein eigenes Token und öffnet die angezeigte URL im Kiosk-Browser. Token entfernen sperrt das Gerät sofort.</p>
+      <table><tr><th>Name</th><th>Typ</th><th>URL</th><th></th></tr>
+      ${cfg.panels.map(p => `<tr><td>${esc(p.name)}</td><td>${p.kind === 'Info' ? 'Türschild' : 'Raum-Tablet'}</td>
+        <td><code style="word-break:break-all">${location.origin}/${p.kind === 'Info' ? 'info' : 'touch'}/?token=${esc(p.token)}</code></td>
+        <td><button class="b d" onclick="delPanel('${p.id}')">Entfernen</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Geräte</td></tr>'}</table>
+      <div class="row" style="margin-top:14px"><input id="pName" placeholder="Name, z. B. Tablet Tisch"><select id="pKind"><option value="Touch">Raum-Tablet</option><option value="Info">Türschild</option></select><button class="b p" onclick="addPanel()">Gerät hinzufügen</button></div></div>
+    <div class="card"><h3>Anzeige auf Türschild / Info-Screen</h3><div class="grid">
+      ${f(cfg.info, 'showTitles', 'Termintitel anzeigen', 'bool')}
+      ${f(cfg.info, 'showOrganizer', 'Organisator anzeigen', 'bool')}
+      ${f(cfg.info, 'daysAhead', 'Tage im Voraus', 'int')}
+    </div><p class="help">Private Termine erscheinen immer nur als „Privater Termin“.</p></div>`,
+
+  calendar: () => `
+    <div class="card"><h3>Google Kalender<span class="sp"></span><button class="b" onclick="testCal()">Verbindung testen</button></h3><div class="grid">
+      ${f(cfg.calendar, 'enabled', 'aktiv', 'bool')}
+      ${f(cfg.calendar, 'calendarId', 'Kalender-ID (Raumressource)')}
+      ${f(cfg.calendar, 'impersonateUser', 'Impersonierter User')}
+      ${f(cfg.calendar, 'serviceAccountJsonPath', 'Service-Account-JSON (Pfad)')}
+    </div><p class="help">Service-Konto in der Google Cloud anlegen. Dann in der Admin-Konsole unter Sicherheit › API-Steuerung › Domainweite Delegation die Client-ID mit dem Scope <code>https://www.googleapis.com/auth/calendar.readonly</code> freigeben. Der impersonierte User braucht Leserechte auf den Raumkalender (z. B. das Raumkonto selbst).</p></div>`,
+
+  selectors: () => `
+    <div class="card"><h3>Meet-Selektoren<span class="sp"></span><button class="b p" onclick="saveSel()">Selektoren speichern</button></h3>
+      <p class="help">Regex-Listen, die gegen aria-label, data-tooltip und Text der Meet-Buttons laufen. Wenn Google die Oberfläche ändert: im angemeldeten Profil mit DevTools das neue aria-label nachsehen und hier eintragen. Ein Neustart ist nicht nötig.</p>
+      <textarea id="selTxt" spellcheck="false"></textarea></div>`,
+
+  logs: () => `<div class="card"><h3>Logs<span class="sp"></span><button class="b" onclick="loadLogs()">Aktualisieren</button></h3><table class="logs"><tbody id="logBody"></tbody></table></div>`
+};
+
+const ROLE = { Participants: 'Teilnehmer (Meet)', Presentation: 'Präsentation (Meet)', Calendar: 'Touch-Bedienung am PC', Info: 'Info-Screen / Türschild' };
+function addScreen(role){
+  const ports = cfg.screens.map(s => s.debugPort); let port = 9301; while (ports.includes(port)) port++;
+  const x = cfg.screens.reduce((m, s) => Math.max(m, s.x + s.width), 0);
+  cfg.screens.push({ role, x, y: 0, width: 1920, height: 1080, debugPort: port, cameraId: role === 'Participants' ? cfg.cameras[0]?.id ?? null : null, micEnabled: role === 'Participants', audioOutput: role === 'Participants' });
+  dirty = true; render();
+}
+async function addPanel(){
+  if (dirty) await save();
+  try { const r = await api('/api/admin/panels', 'POST', { name: $('pName').value, kind: $('pKind').value }); cfg = await api('/api/admin/config'); render(); toast('Gerät angelegt'); }
+  catch (e) { toast(e.message, true); }
+}
+async function delPanel(id){ if (!confirm('Gerät sperren und entfernen?')) return; await api('/api/admin/panels/' + id, 'DELETE'); cfg = await api('/api/admin/config'); render(); }
+const uniq = a => [...new Set(a.filter(Boolean))];
+const label4 = d => { const x = dev.videoDevices.find(v => v.device === d); return x?.name ? ` (${x.name})` : ''; };
+function addCam(){ const n = cfg.cameras.length + 1; cfg.cameras.push({ id: Math.random().toString(36).slice(2, 10), name: 'Kamera ' + n, enabled: true, ip: '', port: 554, username: 'admin', password: '', rtspUrl: 'rtsp://{user}:{pass}@{ip}:{port}/stream1', transport: 'tcp', device: `/dev/video${9 + n}`, label: `MeetRoom Cam ${n}`, width: 1920, height: 1080, fps: 30 }); dirty = true; render(); }
+
+async function load(){ cfg = await api('/api/admin/config'); try { dev = await api('/api/admin/devices'); } catch {} render(); }
+async function save(){ try { await api('/api/admin/config', 'PUT', cfg); dirty = false; toast('Gespeichert'); cfg = await api('/api/admin/config'); render(); } catch (e) { toast(e.message, true); } }
+async function applyCfg(part){
+  if (dirty) await save();
+  if (!confirm('Laufendes Meeting wird beendet und Dienste neu gestartet. Fortfahren?')) return;
+  try { await api('/api/admin/apply' + (part ? '?part=' + part : ''), 'POST'); toast('Neu gestartet'); } catch (e) { toast(e.message, true); }
+}
+async function snap(i){
+  if (dirty) await save();
+  const el = $('snap' + i); el.innerHTML = '<p class="muted">Hole Bild…</p>';
+  try { const b = await api(`/api/admin/cameras/${cfg.cameras[i].id}/snapshot`); el.innerHTML = `<img class="snap" src="${URL.createObjectURL(b)}">`; }
+  catch (e) { el.innerHTML = `<p style="color:var(--bad)">${esc(e.message)}</p>`; }
+}
+async function login(role, enable){ await api(`/api/admin/screens/${role}/login?enable=${enable}`, 'POST'); toast(enable ? 'Login-Fenster geöffnet – am Bildschirm anmelden' : 'Kiosk neu gestartet'); }
+function adoptMonitors(){
+  const m = [...dev.monitors].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (!m.length) return toast('Keine Monitore erkannt', true);
+  cfg.screens.forEach((s, i) => { const x = m[Math.min(i, m.length - 1)]; Object.assign(s, { x: x.x, y: x.y, width: x.width, height: x.height }); });
+  dirty = true; render(); toast('Übernommen (Reihenfolge links → rechts)');
+}
+async function testCal(){ if (dirty) await save(); try { const r = await api('/api/admin/calendar/test', 'POST'); toast(r.error ? 'Fehler: ' + r.error : `${r.count} Termine heute`, !!r.error); } catch (e) { toast(e.message, true); } }
+async function saveSel(){ try { JSON.parse($('selTxt').value); await api('/api/admin/selectors', 'PUT', $('selTxt').value); toast('Selektoren gespeichert'); } catch (e) { toast(e.message, true); } }
+async function testJoin(){ try { await api('/api/meeting/start', 'POST', { code: $('testCode').value }); toast('Starte…'); setTimeout(loadStatus, 1000); } catch (e) { toast(e.message, true); } }
+
+async function loadStatus(){
+  if (!$('stBody')) return;
+  try {
+    const s = await api('/api/status');
+    const pill = (txt, ok) => `<span class="pill ${ok === true ? 'ok' : ok === false ? 'bad' : 'warn'}"><span class="dot"></span>${esc(txt)}</span>`;
+    $('stBody').innerHTML = `
+      <p>Zustand: ${pill(s.state, s.state === 'Idle' || s.state === 'InCall' ? true : s.state === 'Error' ? false : null)} ${s.meeting ? '· ' + esc(s.meeting.title) : ''} ${s.error ? `<span style="color:var(--bad)"> · ${esc(s.error)}</span>` : ''}</p>
+      <p>Audio: ${pill(s.audio, s.audio?.startsWith('ok'))} ${s.calendarError ? ' · Kalender: ' + pill(s.calendarError, false) : ''}</p>
+      <table><tr><th>Kamera</th><th>Gerät</th><th>Status</th><th>Neustarts</th><th>Letzte Meldung</th></tr>
+      ${s.cameras.map(c => `<tr><td>${esc(c.name)}</td><td>${esc(c.device)}</td><td>${pill(c.state, c.state === 'Läuft' ? true : c.state === 'Verbinde' ? null : false)}</td><td>${c.restarts}</td><td class="muted">${esc(c.lastError ?? '')}</td></tr>`).join('')}</table>
+      <table style="margin-top:12px"><tr><th>Browser</th><th>Status</th><th>PID</th><th>Neustarts</th></tr>
+      ${s.browsers.map(b => `<tr><td>${esc(b.role)}${b.loginMode ? ' (Login)' : ''}</td><td>${pill(b.state, b.state === 'running')}</td><td>${b.pid ?? '–'}</td><td>${b.restarts}</td></tr>`).join('')}</table>`;
+  } catch (e) { $('stBody').textContent = e.message; }
+}
+async function loadLogs(){
+  const l = await api('/api/admin/logs');
+  $('logBody').innerHTML = l.map(e => `<tr><td class="muted" style="white-space:nowrap">${new Date(e.time).toLocaleTimeString('de-DE')}</td><td style="color:${e.level === 'Error' ? 'var(--bad)' : e.level === 'Warning' ? 'var(--warn)' : 'var(--muted)'}">${e.level}</td><td class="muted">${esc(e.category)}</td><td>${esc(e.message)}</td></tr>`).join('');
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+setInterval(() => { if (tab === 'status') loadStatus(); }, 4000);
+load();
+</script>
+</body>
+</html>

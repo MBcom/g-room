@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="google" content="notranslate">
+<title>MeetRoom</title>
+<link rel="stylesheet" href="/shared.css">
+<style>
+  body{display:grid;place-items:center;overflow:hidden;cursor:none;user-select:none}
+  .wrap{text-align:center}
+  .clock{font-size:min(18vw,220px);font-weight:200;letter-spacing:-.04em;line-height:1}
+  .date{font-size:2.2vw;color:var(--muted);margin-top:.4em}
+  .room{font-size:3.2vw;font-weight:600;margin-top:2.5em}
+  .hint{font-size:1.5vw;color:var(--muted);margin-top:.6em}
+  .next{margin-top:2.5em;display:inline-block;padding:1em 2em;border-radius:var(--radius);background:var(--panel);font-size:1.6vw}
+  .glow{position:fixed;inset:auto -20vw -40vh auto;width:70vw;height:70vw;border-radius:50%;
+        background:radial-gradient(circle,rgba(61,139,253,.18),transparent 60%);pointer-events:none}
+</style>
+</head>
+<body>
+<div class="glow"></div>
+<div class="wrap">
+  <div class="clock" id="clock">--:--</div>
+  <div class="date" id="date"></div>
+  <div class="room" id="room"></div>
+  <div class="hint" id="hint"></div>
+  <div id="next"></div>
+</div>
+<script>
+const role = new URLSearchParams(location.search).get('role') || 'Participants';
+document.getElementById('hint').textContent = role === 'Presentation'
+  ? 'Hier erscheint die Präsentation, sobald jemand im Meeting teilt.'
+  : 'Meeting am Touch-Display starten.';
+const fmt = d => d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+function tick(){
+  const n = new Date();
+  clock.textContent = fmt(n);
+  date.textContent = n.toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
+}
+async function load(){
+  try{
+    const s = await (await fetch('/api/status')).json();
+    room.textContent = s.room;
+    const ev = await (await fetch('/api/calendar/today')).json();
+    const nx = ev.find(e => !e.past && !e.allDay);
+    next.innerHTML = nx ? `<div class="next">Nächster Termin: <b>${fmt(new Date(nx.start))}</b> · ${esc(nx.title)}</div>` : '';
+  }catch{}
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+tick(); load(); setInterval(tick, 1000); setInterval(load, 60000);
+</script>
+</body>
+</html>

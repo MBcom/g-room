@@ -1,0 +1,17 @@
+[Unit]
+Description=MeetRoom Controller (Google Meet Raumsystem)
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/meetroom.env
+WorkingDirectory=/opt/meetroom
+ExecStart=/usr/bin/dotnet /opt/meetroom/MeetRoom.dll
+Restart=always
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target
